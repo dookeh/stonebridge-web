@@ -2,6 +2,11 @@
 // Test ids are saved with results on the server: never rename an id once people have
 // tested it. Add new tests with new ids instead.
 //
+// Staff split: testers who aren't admins only see player checks.
+//   plan.staff = true      -> whole plan is staff-only
+//   s(...) instead of t()  -> that check needs admin commands
+//   staffSetup             -> setup notes only staff see
+//
 // state: 'live'      = running on the server and played
 //        'untested'  = built and enabled, never checked in game
 //        'dev'       = admin / developer tool
@@ -17,6 +22,7 @@ export const GROUPS = [
 ];
 
 const t = (id, title, steps, expect) => ({ id, title, steps, expect });
+const s = (id, title, steps, expect) => ({ id, title, steps, expect, staff: true });
 
 export const PLANS = [
   // ------------------------------------------------------------------ ARRIVAL & CORE
@@ -34,7 +40,8 @@ export const PLANS = [
   {
     id: 'dook-welcome', name: 'First Day in Stonebridge', group: 'core', state: 'untested',
     about: 'New-character experience: coach arrival, Maureen at Alta Street, the starter flat with rent, and Stonebridge Temps shifts.',
-    setup: ['Make a brand-new character (the arrival only runs once per character).', 'Staff can replay the coach with /arrivaltest and skip it with /welcomeskip.'],
+    setup: ['Make a brand-new character (the arrival only runs once per character).'],
+    staffSetup: ['Replay the coach with /arrivaltest and skip it with /welcomeskip.', 'Move NPCs and spots with /welcomeplace <name>.'],
     tests: [
       t('coach', 'Coach arrival', ['Create a new character and pick clothes at the bus station.', 'Spawn in.'], 'You arrive on the coach with your belt locked, the HUD is hidden during the scene, and you get off at the right stop.'),
       t('popups', 'Only one login pop-up', ['Spawn in as the new character.'], 'Only Maureen\'s welcome appears. No stack of other welcome messages.'),
@@ -50,7 +57,8 @@ export const PLANS = [
   {
     id: 'dook-startercar', name: 'Starter Car', group: 'core', state: 'live',
     about: 'Gives every new character a free Asbo parked at the Alta Street garage.',
-    setup: ['Needs a character that has never received a starter car. Staff can use /teststartercar.'],
+    setup: ['Needs a character that has never received a starter car.'],
+    staffSetup: ['/teststartercar gives one on demand.'],
     tests: [
       t('given', 'Car given once', ['Log in a brand-new character.', 'Open the Alta Street garage.'], 'One Asbo is in the garage at full fuel, engine and body.'),
       t('once', 'Not given twice', ['Log out and back in on the same character.'], 'No second car appears.'),
@@ -78,7 +86,8 @@ export const PLANS = [
   {
     id: 'dook-inventory', name: 'Inventory', group: 'core', state: 'live',
     about: 'Replacement for qb-inventory: pockets, worn gear, backpacks, hotbar, ground, trunks and stashes. Answers as qb-inventory for other scripts.',
-    setup: ['Staff can give items with /giveitem and reset with /resetinv.'],
+    setup: ['Ask staff for any items you need for a check.'],
+    staffSetup: ['Give items with /giveitem and reset with /resetinv.'],
     tests: [
       t('open', 'Open and close', ['Press the inventory key, then Esc.'], 'Pockets, equipment, jewellery row and ground panel all show; the camera and controls return when closed.'),
       t('move', 'Move, split and stack', ['Drag items between slots, split a stack with the amount control, then drag it back.'], 'Items move, split and re-stack, and the weight bar updates.'),
@@ -97,7 +106,8 @@ export const PLANS = [
   {
     id: 'dook-jobs', name: 'Jobs App (Multijob)', group: 'core', state: 'live',
     about: 'yPhone app to hold up to 3 jobs, switch between them and toggle duty. Replaces ps-multijob.',
-    setup: ['Staff can add jobs with /addjob and remove them with /removejob.'],
+    setup: ['Ask staff to give you a second job if you can\'t get hired in game.'],
+    staffSetup: ['Add jobs with /addjob and remove them with /removejob.'],
     tests: [
       t('open', 'App opens', ['Open the phone and the Jobs app.'], 'Your jobs are listed with grade, salary and on-duty headcounts.'),
       t('collect', 'Jobs are collected', ['Get hired into a second job.'], 'It appears in the app automatically, up to 3 jobs.'),
@@ -151,7 +161,8 @@ export const PLANS = [
   {
     id: 'dook-ems', name: 'Ambulance Service (EMS)', group: 'services', state: 'live',
     about: 'UK-style ambulance service: injuries, vitals, treatment, equipment, hospitals, ePCR tablet, prescriptions and custody fitness checks.',
-    setup: ['Needs one EMS player and one patient. Staff tools: /emsinjure, /revive, /kill, /emsestates.', 'Clock on at any hospital reception ("Clock on / off (staff)"); EMS must stay on duty when leaving the building.'],
+    staffSetup: ['/emsinjure, /revive and /kill set up patients; /emsestates places hospital beds and points.'],
+    setup: ['Needs one EMS player and one patient.', 'Clock on at any hospital reception ("Clock on / off (staff)"); EMS must stay on duty when leaving the building.'],
     tests: [
       t('down', 'Going down', ['Patient falls from a height or is shot.'], 'They go down with the death screen, the cause is right, and they can call 999.'),
       t('moved', 'Interact after body moved', ['Hit the downed patient with a car so they slide, then try to treat them.'], 'EMS can still target and treat them where they actually lie.'),
@@ -172,12 +183,13 @@ export const PLANS = [
   {
     id: 'dook-government', name: 'City Hall', group: 'services', state: 'live',
     about: 'Elections, tax, business registry, law votes and appointments, run from the mayor tablet and City Hall booths.',
-    setup: ['Open the mayor tablet in the office, or use /gov as staff.'],
+    setup: ['The mayor uses the tablet in the office; citizens use the City Hall booths and desks.'],
+    staffSetup: ['/gov opens the mayor tablet from anywhere.'],
     tests: [
-      t('election', 'Run an election', ['Open an election, have two players stand and vote, then close it.'], 'The winner gets the office straight away (or on next login if offline).'),
+      s('election', 'Run an election', ['Open an election, have two players stand and vote, then close it.'], 'The winner gets the office straight away (or on next login if offline).'),
       t('business', 'Register a business', ['Register a business at the clerk.'], 'A job and a bank account are created and the owner is the boss.'),
-      t('tax-sales', 'Sales tax', ['Set sales tax, then buy something from a shop.'], 'Tax is added, and City Hall\'s account goes up by that amount.'),
-      t('tax-income', 'Income tax on paychecks', ['Set income tax and wait for a paycheck.'], 'The paycheck is reduced by the rate and City Hall is credited.'),
+      s('tax-sales', 'Sales tax', ['Set sales tax, then buy something from a shop.'], 'Tax is added, and City Hall\'s account goes up by that amount.'),
+      s('tax-income', 'Income tax on paychecks', ['Set income tax and wait for a paycheck.'], 'The paycheck is reduced by the rate and City Hall is credited.'),
       t('mail', 'Offline mail', ['Do something that mails an offline player, then log them in.'], 'The mail arrives on their phone after login.'),
       t('appointments', 'Appointments', ['Book an appointment at the appointments desk.'], 'The mayor/clerk sees it on the tablet.'),
     ],
@@ -198,7 +210,8 @@ export const PLANS = [
   {
     id: 'dook-kitchen', name: 'Restaurant Kitchens', group: 'business', state: 'live',
     about: 'Burger Shot and Pearls: real cooking stations, food freshness, order tickets, counter NPC and the Manager PC.',
-    setup: ['Needs a burgershot or pearls employee on duty. Staff can place Pearls stations with /kitchenlayout pearls.'],
+    setup: ['Needs a burgershot or pearls employee on duty.'],
+    staffSetup: ['Place Pearls stations with /kitchenlayout pearls.'],
     tests: [
       t('clock', 'Clock in at the lockers', ['Clock in at the staff lockers.'], 'You go on duty and staff storage opens.'),
       t('grill', 'Grill', ['Cook a patty, flip it, take it off at the right time; then burn one.'], 'The grade matches the timing and burnt food comes out as burntfood.'),
@@ -278,7 +291,8 @@ export const PLANS = [
   {
     id: 'dook-fuel', name: 'Fuel & EV Charging', group: 'business', state: 'live',
     about: 'Pump display with 95/98 grades, EV charging you can walk away from, jerry cans and syphoning.',
-    setup: ['Staff tools: /setfuel, /fuelinfo.'],
+    setup: [],
+    staffSetup: ['/setfuel empties or fills a car; /fuelinfo shows its fuel state.'],
     tests: [
       t('pump', 'Fill at a pump', ['Pick Unleaded 95, choose £20, pay by card.'], 'The display counts up and you are charged for what was delivered.'),
       t('super', 'Super 98', ['Fill with Super 98.'], 'It costs 1.5x and the button shows the range/engine wear bonus.'),
@@ -293,13 +307,14 @@ export const PLANS = [
   {
     id: 'dook-rentals', name: 'Vehicle Hire', group: 'business', state: 'untested',
     about: 'Stonebridge Vehicle Hire: five vehicles, a deposit paid back on return, three branches.',
-    setup: ['Staff tools: /hireplace <branch> desk|bay N, /hiretime <minutes>.'],
+    setup: [],
+    staffSetup: ['/hireplace <branch> desk|bay N moves desks and bays; /hiretime <minutes> shortens a hire.'],
     tests: [
       t('desk', 'Hire desk', ['Talk to the desk at a branch.'], 'The screen shows Faggio, Bati, Blista, Asterope and Bison with a preview in the bay.'),
       t('hire', 'Hire a vehicle', ['Sign for a Blista.'], 'Hire + deposit are charged and a HIRE#### car appears in the bay.'),
       t('return', 'Return it', ['Drive it back to a branch and return it.'], 'The deposit is paid back.'),
-      t('late', 'Late return', ['Use /hiretime 1 then return late.'], 'The late screen shows and the deposit is handled as configured.'),
-      t('crash', 'Crash/restart safety', ['Hire, then restart the server before returning.'], 'The deposit is handled on next login (not lost).'),
+      s('late', 'Late return', ['Use /hiretime 1 then return late.'], 'The late screen shows and the deposit is handled as configured.'),
+      s('crash', 'Crash/restart safety', ['Hire, then restart the server before returning.'], 'The deposit is handled on next login (not lost).'),
     ],
   },
   {
@@ -317,13 +332,14 @@ export const PLANS = [
   {
     id: 'dook-farming', name: 'Grapeseed Farming', group: 'business', state: 'untested',
     about: 'Rent a field, plough, sow and harvest with a tractor, then sell to the market and restaurants.',
-    setup: ['Staff: mark fields with /farmfield and move spots with /farmplace (Debug on). /farmskip speeds up growth.'],
+    setup: [],
+    staffSetup: ['Mark fields with /farmfield and move spots with /farmplace (Debug on). /farmskip speeds up growth.'],
     tests: [
       t('rent', 'Rent a field', ['Rent a field at Grapeseed and add a partner.'], 'Rent is charged by bed area and the partner can work it.'),
       t('tractor', 'Hire a tractor', ['Hire tractor2 with the cultivator.'], 'It spawns in the yard with the right attachment.'),
       t('plough', 'Plough and sow', ['Plough each bed then sow seed.'], 'Beds change state and seed sacks are used.'),
       t('water', 'Sprinklers', ['Run the sprinklers.'], 'Crops show as watered.'),
-      t('grow', 'Offline growth', ['Log out for a while (or /farmskip) and come back.'], 'Crops have grown.'),
+      t('grow', 'Offline growth', ['Log out for a while and come back.'], 'Crops have grown.'),
       t('harvest', 'Harvest and pack', ['Harvest with the grain trailer and pack the produce.'], 'You get the right sacks/crates (farm_sack_potato, farm_crate_tomato...).'),
       t('sell', 'Sell to market', ['Sell packs at the Vespucci market.'], 'You get £2.40–£3.00 per item.'),
       t('orders', 'Restaurant orders', ['Fill a restaurant order posted by a manager (/produceorders).'], 'You are paid from the restaurant\'s account.'),
@@ -376,11 +392,12 @@ export const PLANS = [
   {
     id: 'dook-casino', name: 'Diamond Casino', group: 'leisure', state: 'live',
     about: 'Chips cashier, Lucky Wheel, four slot machines, and the bar.',
-    setup: ['Staff: /casinochips gives chips, /casinotp teleports in.'],
+    setup: ['Bring some money for chips.'],
+    staffSetup: ['/casinochips gives chips, /casinotp teleports in, /wheelcal parks a wheel segment at the pointer.'],
     tests: [
       t('cashier', 'Buy and cash out chips', ['Buy chips at the cashier, then cash some out.'], 'Money and chips match 1:1.'),
       t('wheel', 'Lucky Wheel', ['Spin the Lucky Wheel.'], 'The cost is taken, the physical wheel spins, and the prize matches the wedge under the pointer.'),
-      t('wheel-car', 'Wheel vehicle prize', ['(Staff) Force a vehicle win if possible.'], 'The car appears in the casino garage.'),
+      s('wheel-car', 'Wheel vehicle prize', ['Force a vehicle win if possible.'], 'The car appears in the casino garage.'),
       t('slots-gates', 'Golden Gates slot', ['Play Golden Gates with and without ante.'], 'Chips go down by the bet and wins are paid; the balance matches after closing.'),
       t('slots-others', 'Orchard, Kennel, Dockside slots', ['Play each of the other three slots.'], 'They play and pay. Note: these still run their maths in the browser.'),
       t('bar', 'Bar', ['Order a drink and redeem a drinks voucher.'], 'You pay cash for the drink and the voucher turns into champagne.'),
@@ -390,7 +407,8 @@ export const PLANS = [
   {
     id: 'dook-racing', name: 'Gridline Racing', group: 'leisure', state: 'live',
     about: 'Racing tablet, in-world track creator, lobbies, DRS ratings, earnings and daily competitions.',
-    setup: ['Use the racingtablet item or /racing. Staff: /gencomps.'],
+    setup: ['Use the racingtablet item or /racing.'],
+    staffSetup: ['/gencomps generates competitions now. Verifying a track needs admin.'],
     tests: [
       t('tablet', 'Tablet opens', ['Open the tablet.'], 'Tracks, leaderboard and competitions load.'),
       t('create', 'Create a track', ['Use the creator to place a start, checkpoints and finish, then save.'], 'The start/finish gantry appears and the track saves.'),
@@ -414,7 +432,7 @@ export const PLANS = [
     ],
   },
   {
-    id: 'dook-shells', name: 'Brickwell Planner (Shells)', group: 'leisure', state: 'dev',
+    id: 'dook-shells', name: 'Brickwell Planner (Shells)', group: 'leisure', state: 'dev', staff: true,
     about: 'Admin shell builder for property interiors, saved straight into nolag properties.',
     setup: ['Admin only: /shellcreator. Reconnect after any model rebuild.'],
     tests: [
@@ -431,7 +449,8 @@ export const PLANS = [
   {
     id: 'dook-gangs', name: 'Gang Territories', group: 'crime', state: 'live',
     about: 'Turf influence, spray tags, the War Room menu, gang shop, blueprint shop and money table.',
-    setup: ['Needs players in at least two gangs. Staff: /adminspray, /checkturf.'],
+    setup: ['Needs players in at least two gangs. /checkturf shows which turf you are in.'],
+    staffSetup: ['/adminspray places tags without a gang.'],
     tests: [
       t('menu', 'War Room', ['/gangmenu as a boss and as a low rank.'], 'Boss gets the menu; low rank is refused.'),
       t('spray', 'Spray a tag', ['Spray in a claimable territory.'], 'The tag appears for everyone and influence goes up.'),
@@ -446,7 +465,8 @@ export const PLANS = [
   {
     id: 'dook-heists', name: 'Heists (Kestrel)', group: 'crime', state: 'untested',
     about: 'Robbery engine: Fleecas, stores, burglary from a contact, crews, alarms and marked-bill payouts.',
-    setup: ['Crew up with /crew. Staff: /heistedit opens Kestrel Site Control, /heisttest.', 'Needs the configured number of police on duty.'],
+    setup: ['Crew up with /crew.', 'Needs the configured number of police on duty.'],
+    staffSetup: ['/heistedit opens Kestrel Site Control; /heisttest starts a test run.'],
     tests: [
       t('crew', 'Form a crew', ['/crew, invite players, set roles and cuts.'], 'Everyone shows in the crew with their role.'),
       t('fleeca', 'Fleeca robbery', ['Rob a Fleeca start to finish.'], 'Each step unlocks the next, the drill holds its prop, and loot is collected.'),
@@ -455,13 +475,14 @@ export const PLANS = [
       t('cooldown', 'Cooldown', ['Try the same bank again.'], 'It is on cooldown.'),
       t('store', 'Store robbery', ['Rob one of the converted stores.'], 'It works start to finish.'),
       t('burglary', 'Burglary', ['Get a lead by yPhone text, break in, steal, load the boot.'], 'The house is the one in the text, the noise bar works, carried props load into a vehicle.'),
-      t('editor', 'Kestrel editor', ['(Staff) /heistedit, place an objective, save.'], 'Props spawn at floor height, not floating.'),
+      s('editor', 'Kestrel editor', ['/heistedit, place an objective, save.'], 'Props spawn at floor height, not floating.'),
     ],
   },
   {
     id: 'dook-cargoheist', name: 'Cargo Heist (Dockside)', group: 'crime', state: 'live',
     about: 'Buy a manifest, find the right container at the docks, load it with a forklift and deliver it.',
-    setup: ['Needs 3 police on duty. Staff: /cargoheistinfo, /cancelcargoheist.'],
+    setup: ['Needs 3 police on duty.'],
+    staffSetup: ['/cargoheistinfo reveals the target container; /cancelcargoheist ends a run.'],
     tests: [
       t('contact', 'Buy the manifest', ['Ask the contact about shipments.'], '3 marked stacks are taken and the target is set.'),
       t('jammer', 'GPS jammer', ['Buy a jammer and use it.'], 'It costs 2 marked rolls and gives one hack attempt.'),
@@ -495,7 +516,8 @@ export const PLANS = [
   {
     id: 'dook-drugs', name: 'Drugs (Labs & Weed)', group: 'crime', state: 'untested',
     about: 'Gathering fields, meth/coke/heroin labs with purity, weed growing, weed runs and rolling tables.',
-    setup: ['Staff: /rollingtable places a rolling table. /methrecipe and /cokerecipe show this month\'s targets.'],
+    setup: [],
+    staffSetup: ['/rollingtable places a rolling table. /methrecipe and /cokerecipe show this month\'s targets.'],
     tests: [
       t('gather', 'Gather raw materials', ['Pick at a field node.'], 'Items arrive and the node respawns later.'),
       t('meth', 'Meth cook (TC-4)', ['Cook meth using the TC-4 controller.'], 'Only a quality number is shown; better setpoints give higher purity.'),
@@ -546,7 +568,7 @@ export const PLANS = [
 
   // ------------------------------------------------------------------ STAFF & DEV
   {
-    id: 'dook-admin', name: 'Admin Menu', group: 'dev', state: 'live',
+    id: 'dook-admin', name: 'Admin Menu', group: 'dev', state: 'live', staff: true,
     about: 'All-in-one admin menu: players, vehicles, teleports, weather, world tools, reports and warnings.',
     setup: ['Admin permission needed. /admin opens it.'],
     tests: [
@@ -563,19 +585,20 @@ export const PLANS = [
     ],
   },
   {
-    id: 'dook-dutyzones', name: 'Duty Zones', group: 'dev', state: 'live',
+    id: 'dook-dutyzones', name: 'Duty Zones', group: 'core', state: 'live',
     about: 'Geofenced workplaces: leaving the zone clocks you off for that job. (Not used for EMS.)',
-    setup: ['Admin: /createdutyzone, /dutyzonepoint, /dutyzonefinish, /listdutyzones.'],
+    setup: ['Needs a job that has a duty zone (ask staff which ones).'],
+    staffSetup: ['/createdutyzone, /dutyzonepoint, /dutyzonefinish, /listdutyzones, /deletedutyzone.'],
     tests: [
-      t('create', 'Create a zone', ['Create a zone with at least 3 points.'], 'It saves and shows in /listdutyzones.'),
+      s('create', 'Create a zone', ['Create a zone with at least 3 points.'], 'It saves and shows in /listdutyzones.'),
       t('leave', 'Leave the zone', ['On duty, walk out of the zone.'], 'You are clocked off with a notice.'),
       t('inside', 'Stay inside', ['On duty, stay inside.'], 'You stay on duty.'),
       t('ems', 'EMS not affected', ['On duty as EMS, leave the hospital.'], 'You stay on duty.'),
-      t('delete', 'Delete', ['/deletedutyzone.'], 'The zone is removed.'),
+      s('delete', 'Delete', ['/deletedutyzone.'], 'The zone is removed.'),
     ],
   },
   {
-    id: 'dook-invtest', name: 'Inventory Contract Harness', group: 'dev', state: 'dev',
+    id: 'dook-invtest', name: 'Inventory Contract Harness', group: 'dev', state: 'dev', staff: true,
     about: 'Console-only checks that every qb-inventory export and event still answers correctly.',
     setup: ['Server console only: invtest run <id> <label> [ui].'],
     tests: [

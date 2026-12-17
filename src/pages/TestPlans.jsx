@@ -36,7 +36,12 @@ const ago = (unix) => {
   if (s < 86400 * 30) return `${Math.floor(s / 86400)}d ago`;
   return new Date(unix * 1000).toLocaleDateString('en-GB');
 };
-const TOTAL = PLANS.reduce((n, p) => n + p.tests.length, 0);
+// Player view hides staff-only plans and checks; staff view shows only those.
+const plansFor = (view, isStaff) => PLANS.map((p) => ({
+  ...p,
+  tests: p.tests.filter((tc) => (view === 'staff' ? (p.staff || tc.staff) : !(p.staff || tc.staff))),
+  notes: isStaff ? (p.staffSetup || []) : [],
+})).filter((p) => p.tests.length > 0);
 
 function Bar({ counts, total, className = 'h-1.5' }) {
   const pct = (n) => `${(n / Math.max(total, 1)) * 100}%`;
@@ -332,6 +337,7 @@ const TestPlans = () => {
   const [collapsed, setCollapsed] = useState({});
   const [active, setActive] = useState(PLANS[0].id);
   const [toast, setToast] = useState('');
+  const [viewPick, setViewPick] = useState('player');
   const sections = useRef({});
 
   const load = useCallback(async () => {
@@ -420,8 +426,12 @@ const TestPlans = () => {
     }
   };
 
+  const view = user?.staff ? viewPick : 'player';
+  const viewPlans = useMemo(() => plansFor(view, !!user?.staff), [view, user]);
+  const TOTAL = viewPlans.reduce((n, p) => n + p.tests.length, 0);
+
   const q = query.trim().toLowerCase();
-  const visible = useMemo(() => PLANS.map((p) => {
+  const visible = useMemo(() => viewPlans.map((p) => {
     const planHit = !q || p.name.toLowerCase().includes(q) || p.id.includes(q);
     const tests = p.tests.filter((tc) => {
       const r = results[key(p.id, tc.id)];
@@ -430,20 +440,23 @@ const TestPlans = () => {
       return planHit || tc.title.toLowerCase().includes(q);
     });
     return { ...p, shown: tests };
-  }).filter((p) => p.shown.length > 0), [results, filter, q]);
+  }).filter((p) => p.shown.length > 0), [viewPlans, results, filter, q]);
 
   const totals = useMemo(() => {
     const c = { pass: 0, fail: 0, blocked: 0, done: 0 };
-    Object.values(results).forEach((r) => { if (c[r.s] !== undefined) { c[r.s] += 1; c.done += 1; } });
+    viewPlans.forEach((p) => p.tests.forEach((tc) => {
+      const r = results[key(p.id, tc.id)];
+      if (r && c[r.s] !== undefined) { c[r.s] += 1; c.done += 1; }
+    }));
     return c;
-  }, [results]);
+  }, [viewPlans, results]);
 
   const exportCsv = () => {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = [['Resource', 'Plan', 'Test', 'Status', 'Tester', 'When', 'Note']];
-    PLANS.forEach((p) => p.tests.forEach((tc) => {
+    const rows = [['Resource', 'Plan', 'Test', 'Checks', 'Status', 'Tester', 'When', 'Note']];
+    viewPlans.forEach((p) => p.tests.forEach((tc) => {
       const r = results[key(p.id, tc.id)];
-      rows.push([p.id, p.name, tc.title, r ? STATUS[r.s].label : 'Not tested', r?.by, r ? new Date(r.at * 1000).toISOString() : '', r?.n]);
+      rows.push([p.id, p.name, tc.title, view === 'staff' ? 'Staff' : 'Player', r ? STATUS[r.s].label : 'Not tested', r?.by, r ? new Date(r.at * 1000).toISOString() : '', r?.n]);
     }));
     const blob = new Blob([rows.map((r) => r.map(esc).join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
@@ -477,7 +490,7 @@ const TestPlans = () => {
               <div className="flex items-center gap-3 border border-white/10 bg-zinc-950 px-3 py-2">
                 {user.avatar && <img src={user.avatar} alt="" className="w-8 h-8 rounded-full" />}
                 <div className="leading-tight">
-                  <p className="font-ui text-[9px] uppercase tracking-widest text-zinc-500">Testing as</p>
+                  <p className="font-ui text-[9px] uppercase tracking-widest text-zinc-500">Testing as{user.staff ? " · Staff" : ""}</p>
                   <p className="font-bold">{user.name}</p>
                 </div>
                 <button onClick={signOut} title="Sign out" className="ml-2 text-zinc-500 hover:text-white"><LogOut size={16} /></button>
@@ -497,7 +510,7 @@ const TestPlans = () => {
             <p className="text-emerald-400">{totals.pass} passed</p>
             <p className="text-red-400">{totals.fail} failed</p>
             <p className="text-[#c9a557]">{totals.blocked} blocked</p>
-            <p className="text-zinc-500">{PLANS.length} resources</p>
+            <p className="text-zinc-500">{viewPlans.length} resources</p>
             {loading && <Loader2 size={14} className="animate-spin text-zinc-500" />}
           </div>
           <Bar counts={totals} total={TOTAL} className="h-2" />
@@ -517,6 +530,17 @@ const TestPlans = () => {
       <div className="max-w-7xl mx-auto px-6 py-8 grid lg:grid-cols-[260px_1fr] gap-8">
         {/* INDEX */}
         <aside className="lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto pr-1">
+          {user?.staff && (
+            <div className="grid grid-cols-2 mb-4 border border-zinc-800">
+              {[['player', 'Player checks'], ['staff', 'Staff checks']].map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => { setViewPick(id); setCollapsed({}); }}
+                  className={`text-[10px] font-black uppercase py-2 ${view === id ? 'bg-[#d97706] text-black' : 'text-zinc-500 hover:text-white'}`}
+                >{label}</button>
+              ))}
+            </div>
+          )}
           <div className="relative mb-3">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-600" />
             <input
@@ -563,7 +587,7 @@ const TestPlans = () => {
           <div className="flex gap-2 mt-6 pt-4 border-t border-white/5">
             <button onClick={exportCsv} className="flex-1 inline-flex items-center justify-center gap-1 border border-zinc-800 hover:border-[#d97706] text-zinc-400 text-[10px] font-black uppercase py-2"><Download size={12} /> CSV</button>
             <button
-              onClick={() => setCollapsed(Object.keys(collapsed).length ? {} : Object.fromEntries(PLANS.map((p) => [p.id, true])))}
+              onClick={() => setCollapsed(Object.keys(collapsed).length ? {} : Object.fromEntries(viewPlans.map((p) => [p.id, true])))}
               className="flex-1 border border-zinc-800 hover:border-[#d97706] text-zinc-400 text-[10px] font-black uppercase py-2"
             >{Object.keys(collapsed).some((k) => collapsed[k]) ? 'Expand all' : 'Collapse all'}</button>
           </div>
@@ -599,6 +623,14 @@ const TestPlans = () => {
 
                 {!isCollapsed && (
                   <div className="mt-4 ml-8">
+                    {p.notes.length > 0 && (
+                      <div className="mb-3 bg-zinc-900 border border-zinc-700 px-4 py-3">
+                        <p className="font-ui text-[9px] uppercase tracking-widest text-zinc-400 mb-1">Staff tools</p>
+                        <ul className="text-sm text-zinc-300 list-disc ml-4 space-y-0.5">
+                          {p.notes.map((n, i) => <li key={i}>{n}</li>)}
+                        </ul>
+                      </div>
+                    )}
                     {p.setup.length > 0 && (
                       <div className="mb-4 bg-[#a37e2c]/10 border border-[#a37e2c]/30 px-4 py-3">
                         <p className="font-ui text-[9px] uppercase tracking-widest text-[#c9a557] mb-1">Before you start</p>
