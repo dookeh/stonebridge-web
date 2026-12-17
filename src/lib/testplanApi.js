@@ -1,0 +1,42 @@
+// Talks to the dook-testplan resource on the game server.
+// POSTs are JSON sent as text/plain so the browser skips the CORS preflight.
+
+const DEFAULT_API = process.env.REACT_APP_TESTPLAN_API || 'http://localhost:30120/dook-testplan';
+
+export function getApiBase() {
+  return (localStorage.getItem('tp_api') || DEFAULT_API).replace(/\/+$/, '');
+}
+
+export function setApiBase(url) {
+  if (url && url.trim()) localStorage.setItem('tp_api', url.trim());
+  else localStorage.removeItem('tp_api');
+}
+
+async function call(path, body) {
+  const opts = body
+    ? { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) }
+    : { method: 'GET' };
+  let res;
+  try {
+    res = await fetch(getApiBase() + path, opts);
+  } catch {
+    throw new Error('Can\'t reach the game server. Check the server link in Settings.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `Server error (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+export const api = {
+  health: () => call('/api/health'),
+  results: () => call('/api/results'),
+  history: (r, t) => call(`/api/history?r=${encodeURIComponent(r)}&t=${encodeURIComponent(t)}`),
+  login: (key) => call('/api/login', { key }),
+  me: (token) => call('/api/me', { token }),
+  logout: (token) => call('/api/logout', { token }),
+  mark: (token, r, t, s, n) => call('/api/mark', { token, r, t, s, n }),
+};
