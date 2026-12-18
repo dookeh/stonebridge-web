@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check, X, Ban, LogOut, Settings, Download, ChevronDown, ChevronRight,
-  History, Search, ExternalLink, ClipboardPaste, AlertTriangle, Loader2, Briefcase, Package,
+  History, Search, ExternalLink, ClipboardPaste, AlertTriangle, Loader2, Briefcase, Package, ShoppingBasket,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import TestReport from '../components/TestReport';
@@ -500,7 +500,7 @@ const TestPlans = () => {
     try {
       const res = await api.mark(token, r, t, s, n, done);
       if (res.summary) setSummary((m) => ({ ...m, [k]: res.summary }));
-      if (res.kitsReturned) setToast('Plan finished: your test kit has been taken back. Thanks!');
+      if (res.kitsReturned) setToast(done ? 'Plan finished: your test kit has been taken back. Thanks!' : 'That test kit has been taken back.');
     } catch (e) {
       setResults((m) => ({ ...m, [k]: before }));
       if (e.status === 401) { localStorage.removeItem('tp_token'); setToken(null); setToast('Your sign-in ran out. Sign in again.'); }
@@ -752,15 +752,47 @@ const TestPlans = () => {
                         <ul className="text-sm text-zinc-300 list-disc ml-4 space-y-0.5">
                           {p.setup.map((s, i) => <li key={i}>{s}</li>)}
                         </ul>
+                        {p.shopping && (
+                          <div className="mt-3 pt-3 border-t border-[#a37e2c]/20">
+                            <p className="font-ui text-[9px] uppercase tracking-widest text-[#c9a557] mb-1 inline-flex items-center gap-1"><ShoppingBasket size={11} /> {p.shopping.title}</p>
+                            <p className="text-xs text-zinc-500 mb-2">{p.shopping.note}</p>
+                            <div className="grid gap-3 md:grid-cols-3">
+                              {p.shopping.shops.map((sh) => (
+                                <div key={sh.shop} className="bg-black/30 border border-[#a37e2c]/20 px-3 py-2">
+                                  <p className="text-xs font-semibold text-zinc-200 mb-1">{sh.shop}</p>
+                                  <table className="w-full text-sm">
+                                    <tbody>
+                                      {sh.items.map(([name, qty, why]) => (
+                                        <tr key={name} className="align-top" title={why}>
+                                          <td className="pr-2 py-0.5 font-mono text-[#d97706] w-8 text-right">{qty}×</td>
+                                          <td className="py-0.5 text-zinc-300">{name}<span className="block text-[11px] text-zinc-500 leading-tight">{why}</span></td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              ))}
+                            </div>
+                            {p.shopping.cook && (
+                              <>
+                                <p className="font-ui text-[9px] uppercase tracking-widest text-[#c9a557] mt-3 mb-1">Cook it like this</p>
+                                <ol className="text-sm text-zinc-300 list-decimal ml-5 space-y-0.5">
+                                  {p.shopping.cook.map((c, i) => <li key={i}>{c}</li>)}
+                                </ol>
+                              </>
+                            )}
+                          </div>
+                        )}
                         {kits[p.id] && (
                           <div className="mt-3 pt-3 border-t border-[#a37e2c]/20 flex flex-wrap items-center gap-2 text-sm">
                             <span className="font-ui text-[9px] uppercase tracking-widest text-[#c9a557] mr-1 inline-flex items-center gap-1"><Package size={11} /> Test kit</span>
                             {kits[p.id].map((k) => (
                               <span key={k.name} className="text-zinc-300">
                                 <code className="font-mono text-[#d97706] bg-black/50 px-1.5 py-0.5">/starttest {k.name}</code> gives you a {k.label}
+                                {k.test && <span className="text-xs text-zinc-500"> (taken back when you mark "{p.tests.find((tc) => tc.id === k.test)?.title || k.test}")</span>}
                               </span>
                             ))}
-                            <span className="text-xs text-zinc-500 w-full">It's taken back as soon as you've marked every check below, or type /endtest.</span>
+                            <span className="text-xs text-zinc-500 w-full">Kits are taken back as soon as you've marked every check below, or type /endtest.</span>
                           </div>
                         )}
                         {jobs[p.id] && (

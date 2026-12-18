@@ -108,12 +108,13 @@ export const PLANS = [
   {
     id: 'dook-laptop', name: 'SteelOS Laptop', group: 'core', state: 'live',
     about: 'The laptop item opens a desktop that launches every job and crime tablet as a window.',
-    setup: ['Get a laptop with the test kit below.'],
+    setup: ['Get a laptop with the test kit below. The VPN kit is only for the VPN check.'],
     tests: [
       t('open', 'Desktop opens', ['Use the laptop item.'], 'The desktop shows with only the apps you can use. Nothing has a padlock.'),
       t('window', 'Apps open in windows', ['Open Racing, Tow and Trucking.'], 'Each fits its window with a title bar; maximise and close work.'),
       t('offduty', 'Off duty notice', ['Open a job app while off duty for that job.'], 'You get a notification instead of the laptop closing.'),
-      t('hidden', 'Hidden apps', ['Open the laptop without a VPN.'], 'Darknet apps are not shown at all.'),
+      t('vpn', 'Apps unlocked by a VPN', ['Type /starttest vpn to get a VPN.', 'Open the laptop.'], 'Extra apps appear that were not there before. Marking this check takes the VPN back.'),
+      t('hidden', 'Hidden apps', ['Once the VPN has been taken back, open the laptop again.'], 'The apps the VPN unlocked are not shown at all.'),
       t('close', 'Close cleanly', ['Close the laptop with an app still open.'], 'You can move and look around again; no stuck cursor.'),
     ],
   },
@@ -132,9 +133,9 @@ export const PLANS = [
   {
     id: 'dook-police', name: 'Police Job', group: 'services', state: 'live',
     about: 'Open fork of hd-policejob wired to tk_mdt, tk_jail, tk_evidence and the inventory. Includes firearms authority and crime numbers.',
-    setup: ['Lend yourself the police job below, then clock on at the Rockford police station. A second tester plays the civilian.', 'F3 opens the police menu. Take what you need from the armoury, evidence bags included.', 'For the armoury check, one tester lends Constable and another lends Sergeant.'],
+    setup: ['Lend yourself the police job below, then walk into the Rockford police station: its duty zone puts you on duty. A second tester plays the civilian.', 'F3 opens the police menu. Take what you need from the armoury, evidence bags included.', 'For the armoury check, one tester lends Constable and another lends Sergeant.'],
     tests: [
-      t('duty', 'Clock on', ['Clock on at the station.'], 'You go on duty and the police menu opens on F3.'),
+      t('duty', 'On duty at the station', ['Walk into the Rockford police station.'], 'You go on duty by yourself and the police menu opens on F3.'),
       t('cuff', 'Cuff, escort and uncuff', ['Cuff a player with /cuff, escort them, then uncuff.'], 'Animations play, the cuffed player can\'t run or use the inventory, and hands-up works.'),
       t('vehicle', 'Put in vehicle', ['Escort a cuffed player to a car within 6 m and put them in; then try a car far away.'], 'They go in the nearby car. The far car is refused with a notice.'),
       t('search', 'Frisk and search', ['Frisk a player, then do a full search while they are cuffed.'], 'Frisk keeps bags closed; full search opens containers and is logged.'),
@@ -172,7 +173,7 @@ export const PLANS = [
   {
     id: 'dook-government', name: 'City Hall', group: 'services', state: 'live',
     about: 'Elections, tax, business registry, law votes and appointments, run from the mayor tablet and City Hall booths.',
-    setup: ['Citizens use the City Hall booths and desks. For the appointments check, a second tester lends the City Hall staff job below and clocks on.'],
+    setup: ['Citizens use the City Hall booths and desks. For the appointments check, a second tester lends the City Hall staff job below and walks into City Hall to go on duty.'],
     staffSetup: ['/gov opens the mayor tablet from anywhere.'],
     tests: [
       s('election', 'Run an election', ['Open an election, have two players stand and vote, then close it.'], 'The winner gets the office straight away (or on next login if offline).'),
@@ -186,7 +187,7 @@ export const PLANS = [
   {
     id: 'dook-csgas', name: 'CS Gas Spray', group: 'services', state: 'live',
     about: 'Pepper spray weapon with limited uses, coughing and blurred vision. Gas masks protect.',
-    setup: ['Lend yourself police Constable below, clock on, and take the CS spray from the armoury. A second tester is the target. For the gas mask check they buy a gas mask (mask 38, 46 or 175) at a clothing shop.'],
+    setup: ['Lend yourself police Constable below, walk into the Rockford police station to go on duty, and take the CS spray from the armoury. A second tester is the target. For the gas mask check they buy a gas mask (mask 38, 46 or 175) at a clothing shop.'],
     tests: [
       t('spray', 'Spray a player', ['Spray a player within 5 m.'], 'They cough with blurred vision for about 10 seconds.'),
       t('mask', 'Gas mask protects', ['The target wears a gas mask; spray again.'], 'They are not affected.'),
@@ -198,18 +199,52 @@ export const PLANS = [
   // ------------------------------------------------------------------ BUSINESSES & ECONOMY
   {
     id: 'dook-kitchen', name: 'Restaurant Kitchens', group: 'business', state: 'live',
-    about: 'Burger Shot and Pearls: real cooking stations, food freshness, order tickets, counter NPC and the Manager PC.',
+    about: 'Burger Shot: real cooking stations, food freshness, order tickets, counter NPC and the Manager PC.',
     setup: [
-      'Lend yourself a Burger Shot or Pearls job below and clock in at the staff lockers.',
-      'Buy your ingredients and put them in the kitchen fridge and freezer. The supply shops are side by side at the Vespucci market (by the beach):',
-      'Burger Shot: Organic Produce Supplies LTD sells meat, chicken patties, nuggets, cheese, milk, ice cream, buns, frozen sides and spicy mayo. Potatoes, onions and lettuce are at the Vespucci Fresh Produce Market next door. Cups come from the drinks station and are paid for by the business.',
-      'Pearls: catch the fish yourself (any white fish or salmon). Flour, tomatoes, potatoes and lettuce are at the Vespucci Fresh Produce Market; buns, rice, pasta, eggs, cream, mayo and squid at Organic Produce Supplies; lemon juice, sparkling water, sugar and water at Catering Alcohol Supplies LTD.',
-      'Meat, cheese and milk are also at the City Abattoir & Dairy Distributors by the docks. If a market is out of stock, ask staff to fill it.',
+      'Lend yourself a Burger Shot job below and walk into Burger Shot: its duty zone puts you on duty.',
+      'Buy everything on the shopping list below. Both shops are side by side at the Vespucci market (by the beach). If one is out of stock, ask staff to fill it.',
+      'Put it away before you cook: meat, cheese, lettuce, mayo and milk in the fridge; nuggets, chicken, frozen desserts and ice cream in the freezer; buns, potatoes and onions in the dry store.',
       'Lend Manager for the Manager PC and payroll checks.',
     ],
-    staffSetup: ['Place Pearls stations with /kitchenlayout pearls.', 'Empty wholesalers? /fillwholesale tops up the abattoir and Vespucci market (add a wholesaler id and amount to pick one).'],
+    // One of everything on the menu, using every station; a spare patty to burn and a spare onion slice.
+    shopping: {
+      title: 'Shopping list',
+      note: 'Enough for one of every item on the menu, using every station once.',
+      shops: [
+        { shop: 'Organic Produce Supplies LTD', items: [
+          ['Raw Beef Patty', 6, '5 burgers\' worth, plus 1 to burn for the grill check'],
+          ['Burger Bun', 6, 'the 6 burgers'],
+          ['Cheddar Slice', 7, '5 burgers (HeartStopper takes 2) and the cheese wrap'],
+          ['Spicy Mayo', 4, 'Bleeder, Torpedo, Meat Free, Clucking Bell End'],
+          ['Raw Chicken Patty', 1, 'Clucking Bell End'],
+          ['Frozen Nuggets', 2, 'Shot Nuggets and the chicken wrap'],
+          ['Frozen Rimjob', 1, 'pastry warmer'],
+          ['Frozen CreamPie', 1, 'pastry warmer'],
+          ['Milk', 1, 'milkshake'],
+          ['Ice Cream', 1, 'milkshake'],
+        ] },
+        { shop: 'Vespucci Fresh Produce Market', items: [
+          ['Potatoes', 1, 'chops into 3 portions of fries'],
+          ['Onion', 2, 'chops into 6 slices: 4 burgers, onion rings and 1 spare'],
+          ['Lettuce', 7, '5 burgers and both wraps'],
+        ] },
+        { shop: 'Drinks machines (free, the business pays)', items: [
+          ['Medium Drinks Cup', 2, 'Coke and coffee'],
+          ['Large Drinks Cup', 1, 'large Coke'],
+        ] },
+      ],
+      cook: [
+        'Chopping board: chop the potato and both onions.',
+        'Grill: fill all 4 plates at once, then cook the 5th patty and burn the 6th.',
+        'Deep fryer: both baskets at once, fries and onion rings; then both nuggets; then the chicken patty.',
+        'Pastry warmer: both trays at once, Rimjob and CreamPie.',
+        'Assembly line: Money Shot, HeartStopper, Bleeder, Torpedo, Meat Free, Clucking Bell End, chicken wrap and cheese wrap.',
+        'Drinks machines: Coke and coffee at one, large Coke and milkshake at the other.',
+        'Put the finished food in the heated pass for the freshness and counter NPC checks.',
+      ],
+    },
+    staffSetup: ['Empty wholesalers? /fillwholesale tops up the abattoir and Vespucci market (add a wholesaler id and amount to pick one).'],
     tests: [
-      t('clock', 'Clock in at the lockers', ['Clock in at the staff lockers.'], 'You go on duty and staff storage opens.'),
       t('grill', 'Grill', ['Cook a patty, flip it, take it off at the right time; then burn one.'], 'The grade matches the timing and burnt food comes out as burntfood.'),
       t('fryer', 'Fryer', ['Fry fries and shake in the window.'], 'The grade is right and oil condition drops over use.'),
       t('prep', 'Prep and assembly', ['Chop ingredients, then build a burger from memory.'], 'Yield depends on cuts and the build grade depends on mistakes and time.'),
@@ -218,7 +253,7 @@ export const PLANS = [
       t('tickets', 'Order tickets', ['Ring up a sale at the till.'], 'A ticket appears on the order screen; Ready notifies the customer.'),
       t('npc', 'Counter NPC', ['Have no staff on duty and buy from the counter NPC.'], 'It only appears with no staff on duty and sells fresh food from the pass and fridges.'),
       t('pc', 'Manager PC', ['As boss open the PC: Roster, Wages, Finances, Recipes.'], 'Every tab loads, hiring/firing works, and finances match the till.'),
-      t('payroll', 'Payroll', ['Stay clocked in for a payroll cycle.'], 'Wages come from the business account and are taxed.'),
+      t('payroll', 'Payroll', ['Stay on duty inside Burger Shot for a payroll cycle.'], 'Wages come from the business account and are taxed.'),
       t('eat', 'Eating', ['Eat a Perfect burger and an Undercooked one.'], 'Perfect food fills more; undercooked food can make you sick.'),
       s('wholesale-fill', 'Fill the wholesalers', ['Run /fillwholesale, then visit the abattoir and the Vespucci market.'], 'Every line is in stock at 500 and buying one lowers it by one.'),
     ],
@@ -226,7 +261,7 @@ export const PLANS = [
   {
     id: 'dook-payments', name: 'Tally Tills & Fines', group: 'business', state: 'live',
     about: 'Business tills with a customer card reader, meal deals, reports and police fines. Replaces jim-payments.',
-    setup: ['Lend yourself a Burger Shot job below and clock in. A second tester is the customer and brings cash and a bank card.', 'Lend Manager for the meal deal and reports checks. The police fine needs a police tester (see the Police plan).'],
+    setup: ['Lend yourself a Burger Shot job below and walk into Burger Shot to go on duty. A second tester is the customer and brings cash and a bank card.', 'Lend Manager for the meal deal and reports checks. The police fine needs a police tester (see the Police plan).'],
     tests: [
       t('sale', 'Ring up a sale', ['Add items and send to the customer.'], 'The customer sees the card reader with the total.'),
       t('tip', 'Card with tip', ['Customer pays by card with a 15% tip.'], 'Bank is charged, the business gets its share, and staff get commission + tip.'),
@@ -239,24 +274,22 @@ export const PLANS = [
   },
   {
     id: 'dook-shops', name: 'Shop Self-Checkout', group: 'business', state: 'untested',
-    about: 'Basket checkout for the NPC shops (24/7, hardware, ammunation...). Stock and prices still come from qb-shops.',
+    about: 'Basket checkout for the NPC shops (24/7, hardware and the rest). Stock and prices still come from qb-shops.',
     setup: [],
     tests: [
       t('open', 'Checkout opens', ['Talk to a 24/7 shopkeeper.'], 'The basket screen opens with the shop\'s colours.'),
       t('basket', 'Fill the basket', ['Click to add, shift-click to add 5, right-click to remove.'], 'The total updates and matches the prices.'),
       t('pay', 'Pay cash and card', ['Pay once by cash and once by card.'], 'The right account is charged and items arrive.'),
       t('full', 'Full pockets', ['Fill your pockets, then buy more than fits.'], 'Items that don\'t fit are refunded.'),
-      t('licence', 'Licence rules', ['Visit Ammunation without a weapon licence.'], 'Guns are not offered.'),
-      t('serial', 'Weapon serials', ['Buy a gun with a licence.'], 'It has a serial and appears in the MDT weapons register.'),
       t('keys', 'Keyboard', ['Press Enter to pay, Esc to leave.'], 'Both work.'),
     ],
   },
   {
     id: 'dook-dash', name: 'Buber Eats', group: 'business', state: 'live',
     about: 'Food delivery phone app: customers order from restaurants, staff bag the order, Dashers deliver.',
-    setup: ['Three testers: one lends a Burger Shot job below and clocks in, one orders as the customer, one is the Dasher (no job needed).', 'Lend Manager for the promo check.'],
+    setup: ['Three testers: one lends a Burger Shot job below and goes on duty inside Burger Shot, one orders as the customer, one is the Dasher (no job needed).', 'Lend Manager for the promo check.'],
     tests: [
-      t('offline', 'Restaurant offline', ['Open Buber Eats with nobody clocked in at a restaurant.'], 'It shows offline but the menu can still be viewed.'),
+      t('offline', 'Restaurant offline', ['Open Buber Eats with nobody on duty at a restaurant.'], 'It shows offline but the menu can still be viewed.'),
       t('order', 'Place an order', ['Set a waypoint, order food with a tip.'], 'Card is charged and a DELIVERY ticket appears in the kitchen.'),
       t('bag', 'Bag the order', ['Staff use "Bag for delivery" on the order screen.'], 'A sealed eats_bag appears in the pass.'),
       t('dash', 'Dasher accepts and collects', ['Dasher goes live, accepts, collects the bag within 40 m.'], 'GPS routes to the restaurant then to the drop-off.'),
@@ -450,12 +483,13 @@ export const PLANS = [
   },
   {
     id: 'dook-dutyzones', name: 'Duty Zones', group: 'core', state: 'live',
-    about: 'Geofenced workplaces: leaving the zone clocks you off for that job. (Not used for EMS.)',
+    about: 'Geofenced workplaces: walking into the zone puts you on duty for that job and leaving takes you off. (Not used for EMS.)',
     setup: ['Lend yourself the police job below (staff can tell you if another job has a zone).'],
     staffSetup: ['/createdutyzone, /dutyzonepoint, /dutyzonefinish, /listdutyzones, /deletedutyzone.'],
     tests: [
       s('create', 'Create a zone', ['Create a zone with at least 3 points.'], 'It saves and shows in /listdutyzones.'),
-      t('leave', 'Leave the zone', ['On duty, walk out of the zone.'], 'You are clocked off with a notice.'),
+      t('enter', 'Enter the zone', ['With the job but off duty, walk into its zone.'], 'You go on duty with a notice.'),
+      t('leave', 'Leave the zone', ['On duty, walk out of the zone.'], 'You go off duty with a notice.'),
       t('inside', 'Stay inside', ['On duty, stay inside.'], 'You stay on duty.'),
       t('ems', 'EMS not affected', ['On duty as EMS, leave the hospital.'], 'You stay on duty.'),
       s('delete', 'Delete', ['/deletedutyzone.'], 'The zone is removed.'),
