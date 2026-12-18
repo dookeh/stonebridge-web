@@ -556,14 +556,16 @@ const TestPlans = () => {
   };
 
   const viewSwitch = user?.staff ? (
-    <div className="grid grid-cols-3 mb-4 border border-zinc-800 lg:max-w-[260px]">
+    <div className="max-w-7xl mx-auto px-6 pt-8">
+    <div className="grid grid-cols-3 border border-zinc-800 max-w-md">
       {[['player', 'Player checks'], ['staff', 'Staff checks'], ['report', 'Report']].map(([id, label]) => (
         <button
           key={id}
           onClick={() => { setViewPick(id); setCollapsed({}); }}
-          className={`text-[10px] font-black uppercase py-2 ${view === id ? 'bg-[#d97706] text-black' : 'text-zinc-500 hover:text-white'}`}
+          className={`text-[11px] font-black uppercase py-2.5 ${view === id ? 'bg-[#d97706] text-black' : 'text-zinc-500 hover:text-white'}`}
         >{label}</button>
       ))}
+    </div>
     </div>
   ) : null;
 
@@ -646,16 +648,15 @@ const TestPlans = () => {
         </div>
       )}
 
+      {viewSwitch}
       {view === 'report' ? (
         <div className="max-w-7xl mx-auto px-6 py-8">
-          {viewSwitch}
           <TestReport token={token} />
         </div>
       ) : (
       <div className="max-w-7xl mx-auto px-6 py-8 grid lg:grid-cols-[260px_1fr] gap-8">
         {/* INDEX */}
         <aside className="lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto pr-1">
-          {viewSwitch}
           <div className="relative mb-3">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-600" />
             <input
