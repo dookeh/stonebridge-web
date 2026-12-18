@@ -4,6 +4,7 @@ import {
   History, Search, ExternalLink, ClipboardPaste, AlertTriangle, Loader2, Briefcase,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import TestReport from '../components/TestReport';
 import { GROUPS, PLANS } from '../data/testplans';
 import { api, getApiBase, setApiBase } from '../lib/testplanApi';
 import { startCfxLogin, finishCfxLogin, cancelCfxLogin, hasPendingLogin } from '../lib/cfxAuth';
@@ -27,6 +28,14 @@ const FILTERS = [
 ];
 
 const key = (r, t) => `${r}/${t}`;
+// The team's overall verdict on a check: any fail wins, then blocked, then pass.
+const teamStatus = (sum) => {
+  if (!sum) return null;
+  if (sum.fail) return 'fail';
+  if (sum.blocked) return 'blocked';
+  if (sum.pass) return 'pass';
+  return null;
+};
 const ago = (unix) => {
   if (!unix) return '';
   const s = Math.max(0, Date.now() / 1000 - unix);
@@ -195,7 +204,7 @@ function ServerSettings({ onClose, onSaved }) {
 }
 
 // ------------------------------------------------------------------ one test case
-function TestCase({ plan, tc, index, result, user, onMark }) {
+function TestCase({ plan, tc, index, result, team, user, onMark }) {
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState(result?.n || '');
   const [history, setHistory] = useState(null);
@@ -219,16 +228,19 @@ function TestCase({ plan, tc, index, result, user, onMark }) {
     if (history) { setHistory(null); return; }
     try {
       const h = await api.history(plan.id, tc.id);
-      setHistory(h.log || []);
+      setHistory({ marks: h.marks || [], log: h.log || [] });
     } catch (e) {
-      setHistory([]);
+      setHistory({ marks: [], log: [] });
     }
   };
 
   const st = result && STATUS[result.s];
+  const teamSt = teamStatus(team);
+  const edge = st || (!user && teamSt ? STATUS[teamSt] : null);
+  const testers = team ? team.pass + team.fail + team.blocked : 0;
 
   return (
-    <li className={`border-l-2 ${st ? st.on.split(' ').find((c) => c.startsWith('border-')) : 'border-zinc-800'} bg-zinc-950/60 pl-5 pr-4 py-4`}>
+    <li className={`border-l-2 ${edge ? edge.on.split(' ').find((c) => c.startsWith('border-')) : 'border-zinc-800'} bg-zinc-950/60 pl-5 pr-4 py-4`}>
       <div className="flex flex-col md:flex-row md:items-start gap-4">
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-3">
@@ -264,18 +276,24 @@ function TestCase({ plan, tc, index, result, user, onMark }) {
               );
             })}
           </div>
-          {result ? (
-            <div className="flex items-center gap-2 text-[11px] text-zinc-500">
-              {result.av && <img src={result.av} alt="" className="w-4 h-4 rounded-full" />}
-              <span className={st?.text}>{st?.label}</span>
-              <span>by <b className="text-zinc-300">{result.by}</b> · {ago(result.at)}</span>
-            </div>
+          {user && (result ? (
+            <p className="text-[11px] text-zinc-500">You: <span className={st?.text}>{st?.label}</span> · {ago(result.at)}</p>
           ) : (
-            <p className="text-[11px] text-zinc-600">Not tested yet</p>
-          )}
+            <p className="text-[11px] text-zinc-600">You haven't tested this yet</p>
+          ))}
+          <p className="text-[11px] text-zinc-500">
+            {testers === 0 ? <span className="text-zinc-600">No tester has done this yet</span> : (
+              <>
+                Team ({testers}):{' '}
+                {['pass', 'fail', 'blocked'].filter((k) => team[k]).map((k, i) => (
+                  <span key={k}>{i > 0 && ' · '}<span className={STATUS[k].text}>{team[k]} {STATUS[k].label.toLowerCase()}</span></span>
+                ))}
+              </>
+            )}
+          </p>
           <div className="flex gap-3 text-[11px]">
             {user && <button onClick={() => setNoteOpen((v) => !v)} className="text-zinc-500 hover:text-[#d97706] uppercase font-bold">{result?.n ? 'Edit note' : 'Add note'}</button>}
-            <button onClick={loadHistory} className="text-zinc-500 hover:text-[#d97706] uppercase font-bold inline-flex items-center gap-1"><History size={11} /> History</button>
+            <button onClick={loadHistory} className="text-zinc-500 hover:text-[#d97706] uppercase font-bold inline-flex items-center gap-1"><History size={11} /> Testers & history</button>
           </div>
         </div>
       </div>
@@ -309,8 +327,19 @@ function TestCase({ plan, tc, index, result, user, onMark }) {
 
       {history && (
         <div className="mt-3 ml-7 border border-white/5 bg-black/40 p-3 text-xs space-y-1">
-          {history.length === 0 && <p className="text-zinc-600">No history yet.</p>}
-          {history.map((h, i) => (
+          <p className="font-ui text-[9px] uppercase tracking-widest text-[#a37e2c]">Where each tester is now</p>
+          {history.marks.length === 0 && <p className="text-zinc-600">Nobody has a result on this check.</p>}
+          {history.marks.map((m, i) => (
+            <p key={`m${i}`} className="text-zinc-400 flex items-start gap-2">
+              {m.av && <img src={m.av} alt="" className="w-4 h-4 rounded-full mt-px" />}
+              <span><b className="text-zinc-300">{m.by}</b> <span className={STATUS[m.s]?.text}>{STATUS[m.s]?.label}</span>
+                <span className="text-zinc-600"> · {ago(m.at)}</span>
+                {m.n ? <span className="font-typewriter text-zinc-500">: {m.n}</span> : null}</span>
+            </p>
+          ))}
+          <p className="font-ui text-[9px] uppercase tracking-widest text-[#a37e2c] pt-2">Every change</p>
+          {history.log.length === 0 && <p className="text-zinc-600">No history yet.</p>}
+          {history.log.map((h, i) => (
             <p key={i} className="text-zinc-400">
               <span className="text-zinc-600 mr-2">{ago(h.at)}</span>
               <b className="text-zinc-300">{h.by}</b> marked <span className={STATUS[h.s]?.text || 'text-zinc-500'}>{STATUS[h.s]?.label || 'cleared'}</span>
@@ -325,7 +354,8 @@ function TestCase({ plan, tc, index, result, user, onMark }) {
 
 // ------------------------------------------------------------------ page
 const TestPlans = () => {
-  const [results, setResults] = useState({});
+  const [results, setResults] = useState({}); // your own marks
+  const [summary, setSummary] = useState({}); // team totals per check
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState(() => localStorage.getItem('tp_token'));
@@ -348,8 +378,8 @@ const TestPlans = () => {
     try {
       const data = await api.results();
       const map = {};
-      (data.results || []).forEach((r) => { map[key(r.r, r.t)] = r; });
-      setResults(map);
+      (data.summary || []).forEach((r) => { map[key(r.r, r.t)] = r; });
+      setSummary(map);
       setLoadError('');
       api.jobs().then((j) => setJobs(j.jobs || {})).catch(() => {});
     } catch (e) {
@@ -373,6 +403,16 @@ const TestPlans = () => {
     const id = setInterval(load, 60000);
     return () => clearInterval(id);
   }, [load]);
+
+  const loadMine = useCallback(() => {
+    if (!token) { setResults({}); return; }
+    api.mine(token).then((d) => {
+      const map = {};
+      (d.results || []).forEach((r) => { map[key(r.r, r.t)] = r; });
+      setResults(map);
+    }).catch(() => {});
+  }, [token]);
+  useEffect(() => { loadMine(); }, [loadMine]);
 
   const refreshMe = useCallback(() => {
     if (!token) { setUser(null); setGame(null); return; }
@@ -450,11 +490,12 @@ const TestPlans = () => {
     setResults((m) => {
       const next = { ...m };
       if (s === 'untested') delete next[k];
-      else next[k] = { r, t, s, n, by: user.name, av: user.avatar, at: Date.now() / 1000 };
+      else next[k] = { r, t, s, n, at: Date.now() / 1000 };
       return next;
     });
     try {
-      await api.mark(token, r, t, s, n);
+      const res = await api.mark(token, r, t, s, n);
+      if (res.summary) setSummary((m) => ({ ...m, [k]: res.summary }));
     } catch (e) {
       setResults((m) => ({ ...m, [k]: before }));
       if (e.status === 401) { localStorage.removeItem('tp_token'); setToken(null); setToast('Your sign-in ran out. Sign in again.'); }
@@ -463,6 +504,13 @@ const TestPlans = () => {
   };
 
   const view = user?.staff ? viewPick : 'player';
+  // Signed in: your own progress. Signed out: the team's verdict on each check.
+  const shown = useMemo(() => {
+    if (user) return results;
+    const m = {};
+    Object.entries(summary).forEach(([k, v]) => { const st = teamStatus(v); if (st) m[k] = { s: st }; });
+    return m;
+  }, [user, results, summary]);
   const viewPlans = useMemo(() => plansFor(view, !!user?.staff), [view, user]);
   const TOTAL = viewPlans.reduce((n, p) => n + p.tests.length, 0);
 
@@ -470,29 +518,30 @@ const TestPlans = () => {
   const visible = useMemo(() => viewPlans.map((p) => {
     const planHit = !q || p.name.toLowerCase().includes(q) || p.id.includes(q);
     const tests = p.tests.filter((tc) => {
-      const r = results[key(p.id, tc.id)];
+      const r = shown[key(p.id, tc.id)];
       if (filter === 'untested' && r) return false;
       if (filter !== 'all' && filter !== 'untested' && r?.s !== filter) return false;
       return planHit || tc.title.toLowerCase().includes(q);
     });
     return { ...p, shown: tests };
-  }).filter((p) => p.shown.length > 0), [viewPlans, results, filter, q]);
+  }).filter((p) => p.shown.length > 0), [viewPlans, shown, filter, q]);
 
   const totals = useMemo(() => {
     const c = { pass: 0, fail: 0, blocked: 0, done: 0 };
     viewPlans.forEach((p) => p.tests.forEach((tc) => {
-      const r = results[key(p.id, tc.id)];
+      const r = shown[key(p.id, tc.id)];
       if (r && c[r.s] !== undefined) { c[r.s] += 1; c.done += 1; }
     }));
     return c;
-  }, [viewPlans, results]);
+  }, [viewPlans, shown]);
 
   const exportCsv = () => {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = [['Resource', 'Plan', 'Test', 'Checks', 'Status', 'Tester', 'When', 'Note']];
+    const rows = [['Resource', 'Plan', 'Test', 'Checks', 'My result', 'When', 'My note', 'Team passed', 'Team failed', 'Team blocked']];
     viewPlans.forEach((p) => p.tests.forEach((tc) => {
       const r = results[key(p.id, tc.id)];
-      rows.push([p.id, p.name, tc.title, view === 'staff' ? 'Staff' : 'Player', r ? STATUS[r.s].label : 'Not tested', r?.by, r ? new Date(r.at * 1000).toISOString() : '', r?.n]);
+      const t = summary[key(p.id, tc.id)] || {};
+      rows.push([p.id, p.name, tc.title, view === 'staff' ? 'Staff' : 'Player', r ? STATUS[r.s].label : 'Not tested', r ? new Date(r.at * 1000).toISOString() : '', r?.n, t.pass || 0, t.fail || 0, t.blocked || 0]);
     }));
     const blob = new Blob([rows.map((r) => r.map(esc).join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
@@ -500,6 +549,18 @@ const TestPlans = () => {
     a.download = `stonebridge-test-results-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
   };
+
+  const viewSwitch = user?.staff ? (
+    <div className="grid grid-cols-3 mb-4 border border-zinc-800 lg:max-w-[260px]">
+      {[['player', 'Player checks'], ['staff', 'Staff checks'], ['report', 'Report']].map(([id, label]) => (
+        <button
+          key={id}
+          onClick={() => { setViewPick(id); setCollapsed({}); }}
+          className={`text-[10px] font-black uppercase py-2 ${view === id ? 'bg-[#d97706] text-black' : 'text-zinc-500 hover:text-white'}`}
+        >{label}</button>
+      ))}
+    </div>
+  ) : null;
 
   const jump = (id) => {
     setCollapsed((c) => ({ ...c, [id]: false }));
@@ -559,7 +620,7 @@ const TestPlans = () => {
 
         <div className="max-w-7xl mx-auto mt-8">
           <div className="flex flex-wrap items-end gap-x-8 gap-y-2 mb-2 text-sm">
-            <p><span className="font-header text-3xl">{totals.done}</span><span className="text-zinc-500"> / {TOTAL} checks done</span></p>
+            <p><span className="font-header text-3xl">{totals.done}</span><span className="text-zinc-500"> / {TOTAL} checks {user ? 'done by you' : 'tested by the team'}</span></p>
             <p className="text-emerald-400">{totals.pass} passed</p>
             <p className="text-red-400">{totals.fail} failed</p>
             <p className="text-[#c9a557]">{totals.blocked} blocked</p>
@@ -580,20 +641,16 @@ const TestPlans = () => {
         </div>
       )}
 
+      {view === 'report' ? (
+        <div className="max-w-7xl mx-auto px-6 py-8">
+          {viewSwitch}
+          <TestReport token={token} />
+        </div>
+      ) : (
       <div className="max-w-7xl mx-auto px-6 py-8 grid lg:grid-cols-[260px_1fr] gap-8">
         {/* INDEX */}
         <aside className="lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto pr-1">
-          {user?.staff && (
-            <div className="grid grid-cols-2 mb-4 border border-zinc-800">
-              {[['player', 'Player checks'], ['staff', 'Staff checks']].map(([id, label]) => (
-                <button
-                  key={id}
-                  onClick={() => { setViewPick(id); setCollapsed({}); }}
-                  className={`text-[10px] font-black uppercase py-2 ${view === id ? 'bg-[#d97706] text-black' : 'text-zinc-500 hover:text-white'}`}
-                >{label}</button>
-              ))}
-            </div>
-          )}
+          {viewSwitch}
           <div className="relative mb-3">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-600" />
             <input
@@ -619,7 +676,7 @@ const TestPlans = () => {
               <div key={g.id} className="mb-4">
                 <p className="font-ui text-[9px] uppercase tracking-[0.2em] text-[#a37e2c] mb-1">{g.label}</p>
                 {plans.map((p) => {
-                  const c = countFor(p, results);
+                  const c = countFor(p, shown);
                   return (
                     <button
                       key={p.id}
@@ -655,7 +712,7 @@ const TestPlans = () => {
           )}
           {visible.length === 0 && <p className="text-zinc-500">Nothing matches that filter.</p>}
           {visible.map((p) => {
-            const c = countFor(p, results);
+            const c = countFor(p, shown);
             const badge = STATE_BADGE[p.state];
             const isCollapsed = collapsed[p.id];
             return (
@@ -727,7 +784,8 @@ const TestPlans = () => {
                           plan={p}
                           tc={tc}
                           index={p.tests.indexOf(tc)}
-                          result={results[key(p.id, tc.id)]}
+                          result={user ? results[key(p.id, tc.id)] : null}
+                          team={summary[key(p.id, tc.id)]}
                           user={user}
                           onMark={mark}
                         />
@@ -740,6 +798,8 @@ const TestPlans = () => {
           })}
         </main>
       </div>
+
+      )}
 
       {showSignIn && <SignIn onClose={() => setShowSignIn(false)} onSignedIn={signedIn} />}
       {showSettings && <ServerSettings onClose={() => setShowSettings(false)} onSaved={load} />}
