@@ -39,4 +39,7 @@ export const api = {
   me: (token) => call('/api/me', { token }),
   logout: (token) => call('/api/logout', { token }),
   mark: (token, r, t, s, n) => call('/api/mark', { token, r, t, s, n }),
+  jobs: () => call('/api/jobs'),
+  lend: (token, r, i) => call('/api/lend', { token, r, i }),
+  handback: (token) => call('/api/handback', { token }),
 };

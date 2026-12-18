@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check, X, Ban, LogOut, Settings, Download, ChevronDown, ChevronRight,
-  History, Search, ExternalLink, ClipboardPaste, AlertTriangle, Loader2,
+  History, Search, ExternalLink, ClipboardPaste, AlertTriangle, Loader2, Briefcase,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { GROUPS, PLANS } from '../data/testplans';
@@ -338,6 +338,9 @@ const TestPlans = () => {
   const [active, setActive] = useState(PLANS[0].id);
   const [toast, setToast] = useState('');
   const [viewPick, setViewPick] = useState('player');
+  const [jobs, setJobs] = useState({});
+  const [game, setGame] = useState(null);
+  const [lending, setLending] = useState('');
   const sections = useRef({});
 
   const load = useCallback(async () => {
@@ -348,6 +351,7 @@ const TestPlans = () => {
       (data.results || []).forEach((r) => { map[key(r.r, r.t)] = r; });
       setResults(map);
       setLoadError('');
+      api.jobs().then((j) => setJobs(j.jobs || {})).catch(() => {});
     } catch (e) {
       setLoadError(e.message);
     } finally {
@@ -370,12 +374,44 @@ const TestPlans = () => {
     return () => clearInterval(id);
   }, [load]);
 
-  useEffect(() => {
-    if (!token) { setUser(null); return; }
-    api.me(token).then((r) => setUser(r.user)).catch((e) => {
+  const refreshMe = useCallback(() => {
+    if (!token) { setUser(null); setGame(null); return; }
+    api.me(token).then((r) => { setUser(r.user); setGame(r.game || null); }).catch((e) => {
       if (e.status === 401) { localStorage.removeItem('tp_token'); setToken(null); }
     });
   }, [token]);
+  useEffect(() => { refreshMe(); }, [refreshMe]);
+  useEffect(() => {
+    const id = setInterval(refreshMe, 30000);
+    return () => clearInterval(id);
+  }, [refreshMe]);
+
+  const lendJob = async (planId, i) => {
+    setLending(`${planId}:${i}`);
+    try {
+      const r = await api.lend(token, planId, i);
+      setGame({ online: true, lend: r.lend });
+      setToast(`You are now ${r.lend.label} in game. Clock on to start.`);
+    } catch (e) {
+      setToast(e.message);
+      refreshMe();
+    } finally {
+      setLending('');
+    }
+  };
+
+  const handBack = async () => {
+    setLending('back');
+    try {
+      await api.handback(token);
+      setGame((g) => ({ ...g, lend: null }));
+      setToast('Test job handed back. You are on your own job again.');
+    } catch (e) {
+      setToast(e.message);
+    } finally {
+      setLending('');
+    }
+  };
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -495,6 +531,23 @@ const TestPlans = () => {
                 </div>
                 <button onClick={signOut} title="Sign out" className="ml-2 text-zinc-500 hover:text-white"><LogOut size={16} /></button>
               </div>
+            ) : null}
+            {user && game?.lend ? (
+              <div className="flex items-center gap-3 border border-[#d97706]/50 bg-[#d97706]/10 px-3 py-2">
+                <Briefcase size={16} className="text-[#d97706]" />
+                <div className="leading-tight">
+                  <p className="font-ui text-[9px] uppercase tracking-widest text-zinc-500">Test job</p>
+                  <p className="font-bold text-sm">{game.lend.label}</p>
+                </div>
+                <button
+                  onClick={handBack}
+                  disabled={lending === 'back'}
+                  className="ml-2 border border-zinc-700 hover:border-[#d97706] text-[10px] font-black uppercase px-2 py-1 disabled:opacity-50"
+                >Hand back</button>
+              </div>
+            ) : null}
+            {user ? (
+              null
             ) : (
               <button onClick={() => setShowSignIn(true)} className="bg-[#d97706] hover:bg-[#b45309] text-black px-5 py-3 font-black uppercase text-xs shadow-[0_0_15px_rgba(217,119,6,0.3)]">
                 Sign in with Cfx.re
@@ -631,12 +684,40 @@ const TestPlans = () => {
                         </ul>
                       </div>
                     )}
-                    {p.setup.length > 0 && (
+                    {(p.setup.length > 0 || jobs[p.id]) && (
                       <div className="mb-4 bg-[#a37e2c]/10 border border-[#a37e2c]/30 px-4 py-3">
                         <p className="font-ui text-[9px] uppercase tracking-widest text-[#c9a557] mb-1">Before you start</p>
                         <ul className="text-sm text-zinc-300 list-disc ml-4 space-y-0.5">
                           {p.setup.map((s, i) => <li key={i}>{s}</li>)}
                         </ul>
+                        {jobs[p.id] && (
+                          <div className="mt-3 pt-3 border-t border-[#a37e2c]/20">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-ui text-[9px] uppercase tracking-widest text-[#c9a557] mr-1 inline-flex items-center gap-1"><Briefcase size={11} /> Lend me a job</span>
+                              {jobs[p.id].map((o) => {
+                                const current = game?.lend?.plan === p.id && game.lend.label === o.label;
+                                return (
+                                  <button
+                                    key={o.i}
+                                    disabled={!user || current || lending !== ''}
+                                    onClick={() => lendJob(p.id, o.i)}
+                                    title={user ? `In game: /testjob ${p.id.replace(/^dook-/, '')} ${o.i}` : 'Sign in first'}
+                                    className={`text-[10px] font-black uppercase px-3 py-1.5 border ${current ? 'bg-[#d97706] border-[#d97706] text-black' : 'border-[#a37e2c]/50 text-zinc-200 hover:border-[#d97706] hover:text-[#d97706]'} disabled:cursor-not-allowed ${!user ? 'opacity-50' : ''}`}
+                                  >
+                                    {lending === `${p.id}:${o.i}` ? <Loader2 size={11} className="inline animate-spin" /> : o.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <p className="text-xs text-zinc-500 mt-2">
+                              {!user
+                                ? 'Sign in, then be in the city on the same Cfx.re account.'
+                                : game && !game.online
+                                  ? 'Join the city and load a character first, then press a job.'
+                                  : `Your own job comes back when you press Hand back, type /testjob done, or next load in. In game you can also type /testjob ${p.id.replace(/^dook-/, '')} 1.`}
+                            </p>
+                          </div>
+                        )}
                       </div>
                     )}
                     <ul className="space-y-2">

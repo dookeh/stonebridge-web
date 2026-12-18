@@ -17,7 +17,6 @@ export const GROUPS = [
   { id: 'business', label: 'Businesses & Economy' },
   { id: 'jobs', label: 'Legal Jobs' },
   { id: 'leisure', label: 'Leisure & Property' },
-  { id: 'crime', label: 'Crime & Gangs' },
   { id: 'dev', label: 'Staff & Dev Tools' },
 ];
 
@@ -86,7 +85,7 @@ export const PLANS = [
   {
     id: 'dook-inventory', name: 'Inventory', group: 'core', state: 'live',
     about: 'Replacement for qb-inventory: pockets, worn gear, backpacks, hotbar, ground, trunks and stashes. Answers as qb-inventory for other scripts.',
-    setup: ['Ask staff for any items you need for a check.'],
+    setup: ['Use what you already carry, or buy cheap items at a 24/7 (water, sandwiches). Bags and clothing are at the clothing shops.'],
     staffSetup: ['Give items with /giveitem and reset with /resetinv.'],
     tests: [
       t('open', 'Open and close', ['Press the inventory key, then Esc.'], 'Pockets, equipment, jewellery row and ground panel all show; the camera and controls return when closed.'),
@@ -100,17 +99,16 @@ export const PLANS = [
       t('weight', 'Weight limit', ['Try to pick up more than 75 kg in pockets.'], 'You are told it is too heavy and nothing is lost.'),
       t('clothing', 'Clothing toggles', ['Use the Top/Trousers/Gloves/Shoes toggles.'], 'Each piece comes off and goes back on without changing the outfit.'),
       t('body', 'Injuries on the body', ['Get injured (fall from a height), then open the inventory.'], 'The x-ray body shows the injured region and the injuries list on hover.'),
-      t('purity', 'Drugs keep purity apart', ['Hold two drug bags of different purity.'], 'They don\'t stack together, and the tooltip shows Purity / Grade / Batch.'),
     ],
   },
   {
     id: 'dook-jobs', name: 'Jobs App (Multijob)', group: 'core', state: 'live',
     about: 'yPhone app to hold up to 3 jobs, switch between them and toggle duty. Replaces ps-multijob.',
-    setup: ['Ask staff to give you a second job if you can\'t get hired in game.'],
+    setup: ['Lend yourself the taxi job below as a second job. Hand it back when you finish.'],
     staffSetup: ['Add jobs with /addjob and remove them with /removejob.'],
     tests: [
       t('open', 'App opens', ['Open the phone and the Jobs app.'], 'Your jobs are listed with grade, salary and on-duty headcounts.'),
-      t('collect', 'Jobs are collected', ['Get hired into a second job.'], 'It appears in the app automatically, up to 3 jobs.'),
+      t('collect', 'Jobs are collected', ['Lend yourself a job from another plan.'], 'It appears in the app automatically, up to 3 jobs.'),
       t('switch', 'Switch job', ['Switch to another job in the app.'], 'Your job changes straight away and the app updates without reopening.'),
       t('duty', 'Duty toggle', ['Toggle duty on a civilian job, then try on police or EMS.'], 'Civilian jobs toggle; police and EMS duty is locked to their stations.'),
       t('remove', 'Remove a job', ['Remove a saved job.'], 'It leaves the list and doesn\'t come back after relog.'),
@@ -119,7 +117,8 @@ export const PLANS = [
   {
     id: 'dook-laptop', name: 'SteelOS Laptop', group: 'core', state: 'live',
     about: 'The laptop item opens a desktop that launches every job and crime tablet as a window.',
-    setup: ['You need the laptop item.'],
+    setup: ['You need a laptop. Ask a member of staff for one.'],
+    staffSetup: ['/giveitem <id> laptop 1.'],
     tests: [
       t('open', 'Desktop opens', ['Use the laptop item.'], 'The desktop shows with only the apps you can use. Nothing has a padlock.'),
       t('window', 'Apps open in windows', ['Open Racing, Tow and Trucking.'], 'Each fits its window with a title bar; maximise and close work.'),
@@ -129,7 +128,7 @@ export const PLANS = [
     ],
   },
   {
-    id: 'dook-discord', name: 'Discord Gang Roles', group: 'core', state: 'live',
+    id: 'dook-discord', name: 'Discord Gang Roles', group: 'dev', state: 'live', staff: true,
     about: 'Gives Discord roles to match your gang and logs gang changes to each gang\'s channel.',
     setup: ['Your Discord must be linked to FiveM. The bot token lives in secrets.cfg.'],
     tests: [
@@ -143,7 +142,7 @@ export const PLANS = [
   {
     id: 'dook-police', name: 'Police Job', group: 'services', state: 'live',
     about: 'Open fork of hd-policejob wired to tk_mdt, tk_jail, tk_evidence and the inventory. Includes firearms authority and crime numbers.',
-    setup: ['Needs at least one officer on duty and one civilian. F3 opens the police menu.'],
+    setup: ['Lend yourself the police job below, then clock on at Mission Row. A second tester plays the civilian.', 'F3 opens the police menu. Take what you need from the armoury, evidence bags included.', 'For the armoury check, one tester lends Constable and another lends Sergeant.'],
     tests: [
       t('duty', 'Clock on', ['Clock on at the station.'], 'You go on duty and the police menu opens on F3.'),
       t('cuff', 'Cuff, escort and uncuff', ['Cuff a player with /cuff, escort them, then uncuff.'], 'Animations play, the cuffed player can\'t run or use the inventory, and hands-up works.'),
@@ -162,7 +161,7 @@ export const PLANS = [
     id: 'dook-ems', name: 'Ambulance Service (EMS)', group: 'services', state: 'live',
     about: 'UK-style ambulance service: injuries, vitals, treatment, equipment, hospitals, ePCR tablet, prescriptions and custody fitness checks.',
     staffSetup: ['/emsinjure, /revive and /kill set up patients; /emsestates places hospital beds and points.'],
-    setup: ['Needs one EMS player and one patient.', 'Clock on at any hospital reception ("Clock on / off (staff)"); EMS must stay on duty when leaving the building.'],
+    setup: ['Lend yourself the EMS job below. A second tester is the patient.', 'Clock on at any hospital reception ("Clock on / off (staff)"), then collect supplies and a med bag from the Clinical stores. Stay on duty when you leave the building.', 'Lend Surgeon for the surgery check.'],
     tests: [
       t('down', 'Going down', ['Patient falls from a height or is shot.'], 'They go down with the death screen, the cause is right, and they can call 999.'),
       t('moved', 'Interact after body moved', ['Hit the downed patient with a car so they slide, then try to treat them.'], 'EMS can still target and treat them where they actually lie.'),
@@ -183,7 +182,7 @@ export const PLANS = [
   {
     id: 'dook-government', name: 'City Hall', group: 'services', state: 'live',
     about: 'Elections, tax, business registry, law votes and appointments, run from the mayor tablet and City Hall booths.',
-    setup: ['The mayor uses the tablet in the office; citizens use the City Hall booths and desks.'],
+    setup: ['Citizens use the City Hall booths and desks. For the appointments check, a second tester lends the City Hall staff job below and clocks on.'],
     staffSetup: ['/gov opens the mayor tablet from anywhere.'],
     tests: [
       s('election', 'Run an election', ['Open an election, have two players stand and vote, then close it.'], 'The winner gets the office straight away (or on next login if offline).'),
@@ -197,7 +196,7 @@ export const PLANS = [
   {
     id: 'dook-csgas', name: 'CS Gas Spray', group: 'services', state: 'live',
     about: 'Pepper spray weapon with limited uses, coughing and blurred vision. Gas masks protect.',
-    setup: ['Needs weapon_pepperspray and a second player.'],
+    setup: ['Lend yourself police Constable below, clock on, and take the CS spray from the armoury. A second tester is the target. For the gas mask check they buy a gas mask (mask 38, 46 or 175) at a clothing shop.'],
     tests: [
       t('spray', 'Spray a player', ['Spray a player within 5 m.'], 'They cough with blurred vision for about 10 seconds.'),
       t('mask', 'Gas mask protects', ['The target wears a gas mask; spray again.'], 'They are not affected.'),
@@ -210,7 +209,7 @@ export const PLANS = [
   {
     id: 'dook-kitchen', name: 'Restaurant Kitchens', group: 'business', state: 'live',
     about: 'Burger Shot and Pearls: real cooking stations, food freshness, order tickets, counter NPC and the Manager PC.',
-    setup: ['Needs a burgershot or pearls employee on duty.'],
+    setup: ['Lend yourself a Burger Shot or Pearls job below and clock in at the staff lockers. Ingredients are in the kitchen fridges and stores.', 'Lend Manager for the Manager PC and payroll checks.'],
     staffSetup: ['Place Pearls stations with /kitchenlayout pearls.'],
     tests: [
       t('clock', 'Clock in at the lockers', ['Clock in at the staff lockers.'], 'You go on duty and staff storage opens.'),
@@ -229,7 +228,7 @@ export const PLANS = [
   {
     id: 'dook-payments', name: 'Tally Tills & Fines', group: 'business', state: 'live',
     about: 'Business tills with a customer card reader, meal deals, reports and police fines. Replaces jim-payments.',
-    setup: ['Needs a business employee at a till and a customer.'],
+    setup: ['Lend yourself a Burger Shot job below and clock in. A second tester is the customer and brings cash and a bank card.', 'Lend Manager for the meal deal and reports checks. The police fine needs a police tester (see the Police plan).'],
     tests: [
       t('sale', 'Ring up a sale', ['Add items and send to the customer.'], 'The customer sees the card reader with the total.'),
       t('tip', 'Card with tip', ['Customer pays by card with a 15% tip.'], 'Bank is charged, the business gets its share, and staff get commission + tip.'),
@@ -257,7 +256,7 @@ export const PLANS = [
   {
     id: 'dook-dash', name: 'Buber Eats', group: 'business', state: 'live',
     about: 'Food delivery phone app: customers order from restaurants, staff bag the order, Dashers deliver.',
-    setup: ['Needs a restaurant with someone clocked in, a customer and a Dasher.'],
+    setup: ['Three testers: one lends a Burger Shot job below and clocks in, one orders as the customer, one is the Dasher (no job needed).', 'Lend Manager for the promo check.'],
     tests: [
       t('offline', 'Restaurant offline', ['Open Buber Eats with nobody clocked in at a restaurant.'], 'It shows offline but the menu can still be viewed.'),
       t('order', 'Place an order', ['Set a waypoint, order food with a tip.'], 'Card is charged and a DELIVERY ticket appears in the kitchen.'),
@@ -281,7 +280,7 @@ export const PLANS = [
   {
     id: 'dook-energy', name: 'Junk Energy Drinks', group: 'business', state: 'live',
     about: 'Five Junk drinks that restore thirst and give a stamina buff for 2 to 10 minutes.',
-    setup: ['Get the drinks from a vending machine or /giveitem.'],
+    setup: ['Buy the drinks from a vending machine.'],
     tests: [
       t('drink', 'Drink one', ['Drink a Hunk Junk.'], 'The progress bar plays, thirst goes up and the stamina buff lasts about 10 minutes.'),
       t('tiers', 'Each drink is different', ['Try Grape Escape (weakest) and Scarboro Punch.'], 'Weaker drinks give less thirst and a shorter buff.'),
@@ -318,18 +317,6 @@ export const PLANS = [
     ],
   },
   {
-    id: 'dook-foodsupply', name: 'Food Imports (Dockside)', group: 'business', state: 'live',
-    about: 'Dockside import runs: collect crates at the docks and deliver to wholesalers who stock restaurants.',
-    setup: ['Needs the dockside job/gang.'],
-    tests: [
-      t('manifest', 'Start a run', ['Check the import manifest (£5k deposit).'], 'The deposit is taken and the truck spawns.'),
-      t('crates', 'Load crates', ['Grab crates and load the truck.'], 'Each crate loads and counts.'),
-      t('deliver', 'Deliver to wholesaler', ['Drive to the wholesaler and drop off.'], 'The wholesaler stock goes up and you are paid.'),
-      t('return', 'Return the truck', ['Return the truck.'], 'The deposit is returned.'),
-      t('wholesale', 'Wholesaler sells to restaurants', ['A restaurant manager buys stock from the wholesaler.'], 'Stock goes down and farm-only lines (tomato, flour) are not supplied by Dockside crates.'),
-    ],
-  },
-  {
     id: 'dook-farming', name: 'Grapeseed Farming', group: 'business', state: 'untested',
     about: 'Rent a field, plough, sow and harvest with a tractor, then sell to the market and restaurants.',
     setup: [],
@@ -363,9 +350,9 @@ export const PLANS = [
   {
     id: 'dook-taxijob', name: 'Buber (Taxi)', group: 'jobs', state: 'live',
     about: 'Ride-hailing phone app: drivers take NPC and player rides, customers book and rate.',
-    setup: ['Needs a driver and (ideally) a player passenger.'],
+    setup: ['The driver lends the taxi job below. A second tester can book a ride as the passenger.'],
     tests: [
-      t('job', 'Get the job and a car', ['Get the taxi job and request a Buber EV.'], 'The car spawns.'),
+      t('job', 'Get the job and a car', ['With the taxi job, request a Buber EV.'], 'The car spawns.'),
       t('npc', 'NPC ride', ['Turn Driver Mode on and accept an NPC ride.'], 'The NPC gets in, you drive to the destination and are paid.'),
       t('player', 'Player ride', ['A player books a ride; the driver accepts.'], 'The passenger sees the driver coming, the fare is charged at the end.'),
       t('rating', 'Rating', ['Passenger rates the driver.'], 'The rating shows on the driver\'s profile.'),
@@ -445,127 +432,6 @@ export const PLANS = [
     ],
   },
 
-  // ------------------------------------------------------------------ CRIME & GANGS
-  {
-    id: 'dook-gangs', name: 'Gang Territories', group: 'crime', state: 'live',
-    about: 'Turf influence, spray tags, the War Room menu, gang shop, blueprint shop and money table.',
-    setup: ['Needs players in at least two gangs. /checkturf shows which turf you are in.'],
-    staffSetup: ['/adminspray places tags without a gang.'],
-    tests: [
-      t('menu', 'War Room', ['/gangmenu as a boss and as a low rank.'], 'Boss gets the menu; low rank is refused.'),
-      t('spray', 'Spray a tag', ['Spray in a claimable territory.'], 'The tag appears for everyone and influence goes up.'),
-      t('clean', 'Clean a rival tag', ['Clean another gang\'s tag.'], '"Tag cleaned successfully!" and their influence drops.'),
-      t('presence', 'Rival presence', ['Stand in rival turf for the delay.'], 'Their influence slowly drains.'),
-      t('drugsale', 'Drug sales on turf', ['Sell drugs on rival turf.'], 'Their influence drops by 2 per sale.'),
-      t('shop', 'Gang shop', ['Buy from the gang shop.'], 'Items arrive and the cost is taken.'),
-      t('blueprints', 'Blueprint shop', ['Buy a blueprint with ETH.'], 'The gang crypto wallet is charged and the blueprint arrives.'),
-      t('table', 'Money table', ['Place the money table, break down marked bills, bag up cash.'], 'Rolls/stacks convert correctly and only the boss can pick up the table.'),
-    ],
-  },
-  {
-    id: 'dook-heists', name: 'Heists (Kestrel)', group: 'crime', state: 'untested',
-    about: 'Robbery engine: Fleecas, stores, burglary from a contact, crews, alarms and marked-bill payouts.',
-    setup: ['Crew up with /crew.', 'Needs the configured number of police on duty.'],
-    staffSetup: ['/heistedit opens Kestrel Site Control; /heisttest starts a test run.'],
-    tests: [
-      t('crew', 'Form a crew', ['/crew, invite players, set roles and cuts.'], 'Everyone shows in the crew with their role.'),
-      t('fleeca', 'Fleeca robbery', ['Rob a Fleeca start to finish.'], 'Each step unlocks the next, the drill holds its prop, and loot is collected.'),
-      t('alarm', 'Alarm and police', ['Trip the alarm.'], 'The building alarm sounds and police get an alert. No heat % is shown to players.'),
-      t('escape', 'Escape payout', ['Escape the area.'], 'The take is paid as marked bills, split by cuts.'),
-      t('cooldown', 'Cooldown', ['Try the same bank again.'], 'It is on cooldown.'),
-      t('store', 'Store robbery', ['Rob one of the converted stores.'], 'It works start to finish.'),
-      t('burglary', 'Burglary', ['Get a lead by yPhone text, break in, steal, load the boot.'], 'The house is the one in the text, the noise bar works, carried props load into a vehicle.'),
-      s('editor', 'Kestrel editor', ['/heistedit, place an objective, save.'], 'Props spawn at floor height, not floating.'),
-    ],
-  },
-  {
-    id: 'dook-cargoheist', name: 'Cargo Heist (Dockside)', group: 'crime', state: 'live',
-    about: 'Buy a manifest, find the right container at the docks, load it with a forklift and deliver it.',
-    setup: ['Needs 3 police on duty.'],
-    staffSetup: ['/cargoheistinfo reveals the target container; /cancelcargoheist ends a run.'],
-    tests: [
-      t('contact', 'Buy the manifest', ['Ask the contact about shipments.'], '3 marked stacks are taken and the target is set.'),
-      t('jammer', 'GPS jammer', ['Buy a jammer and use it.'], 'It costs 2 marked rolls and gives one hack attempt.'),
-      t('search', 'Find the container', ['Check containers at the Terminal docks.'], 'Only containers inside the search zone can be checked, and only the right one matches.'),
-      t('forklift', 'Load with forklift', ['Load the container with a forklift.'], 'It loads onto the truck.'),
-      t('deliver', 'Deliver and get paid', ['Drive to the drop yard and collect payment.'], 'The crew in the yPhone group is paid.'),
-      t('timeout', 'Timeout and cooldown', ['Start then abandon.'], 'It cancels after 90 minutes and a 60-minute cooldown starts.'),
-    ],
-  },
-  {
-    id: 'dook-cokerun', name: 'Benzocaine Run', group: 'crime', state: 'live',
-    about: 'Buy benzocaine from a shady pharmacist, drive it carefully, refine it into cutting agent.',
-    setup: ['Needs 1 police on duty and 4 marked stacks.'],
-    tests: [
-      t('buy', 'Pay the pharmacist', ['Pay the pharmacist near Central Medical.'], '4 marked stacks taken and boxes given.'),
-      t('drive', 'Careful driving', ['Drive over 45 mph, crash a couple of times.'], 'Quality drops; police are alerted; too many crashes break it.'),
-      t('lab', 'Lab processing', ['Hand over at the lab and wait.'], 'After about a minute you collect cutagent.'),
-    ],
-  },
-  {
-    id: 'dook-methrun', name: 'Meth Run', group: 'crime', state: 'live',
-    about: 'Buy from the Gent, deliver a package by van, redeem the shipment tag for sodium hydroxide.',
-    setup: ['Needs 1 police on duty and 4 marked stacks.'],
-    tests: [
-      t('start', 'Pay the Gent', ['Pay the Gent at his counter.'], 'Payment taken and a van/route picked.'),
-      t('deliver', 'Deliver the package', ['Grab the package and hand it to the buyer.'], 'Police get an alert and you get a shipment tag.'),
-      t('redeem', 'Redeem the tag', ['Redeem the tag at the Grand Senora rail siding within 30 minutes.'], 'You get sodium hydroxide. The NPC stands on the ground (check height).'),
-      t('expire', 'Tag expiry', ['Wait more than 30 minutes before redeeming.'], 'The tag is refused.'),
-    ],
-  },
-  {
-    id: 'dook-drugs', name: 'Drugs (Labs & Weed)', group: 'crime', state: 'untested',
-    about: 'Gathering fields, meth/coke/heroin labs with purity, weed growing, weed runs and rolling tables.',
-    setup: [],
-    staffSetup: ['/rollingtable places a rolling table. /methrecipe and /cokerecipe show this month\'s targets.'],
-    tests: [
-      t('gather', 'Gather raw materials', ['Pick at a field node.'], 'Items arrive and the node respawns later.'),
-      t('meth', 'Meth cook (TC-4)', ['Cook meth using the TC-4 controller.'], 'Only a quality number is shown; better setpoints give higher purity.'),
-      t('coke', 'Coke chain', ['Process leaves, refine, cut (light/standard/heavy), bag.'], 'Heavy cut gives lower purity; purity shows in the tooltip.'),
-      t('heroin', 'Heroin lab', ['Enter the heroin lab and use its stations.'], 'Every station works.'),
-      t('gang-bonus', 'Gang bonus', ['Bag meth as Harrow, coke as Runners, heroin as Dockside.'], 'Each gang gets its bonus on its own drug.'),
-      t('weed', 'Grow weed', ['Plant a seed, water and feed it, harvest, dry.'], 'The plant grows and yields buds.'),
-      t('weedrun', 'Weed run', ['Do a weed run.'], 'You are paid in marked money scaled by purity.'),
-      t('rolling', 'Rolling table', ['Roll joints at a rolling table.'], 'You get the right joint items.'),
-      t('labdoor', 'Coke lab door', ['Enter and leave the coke lab.'], 'You go in and come out at the same door.'),
-    ],
-  },
-  {
-    id: 'dook-launder', name: 'Money Laundering', group: 'crime', state: 'live',
-    about: 'Place a washing machine, wash marked money for 4 hours, lose a cut.',
-    setup: ['Needs gang rank 3+ and a washing_machine item.'],
-    tests: [
-      t('place', 'Place a machine', ['Place the washing machine.'], 'The prop appears.'),
-      t('wash', 'Start a cycle', ['Load marked money and start.'], 'The cycle starts; sometimes police get an alert.'),
-      t('collect', 'Collect', ['Collect after 4 hours.'], 'Clean cash minus a 5–20% cut.'),
-      t('rank', 'Rank check', ['Try with a low rank.'], 'Refused.'),
-      t('pickup', 'Pick up', ['Pick up the machine as boss.'], 'The machine returns to your inventory.'),
-    ],
-  },
-  {
-    id: 'dook-weaponcrafting', name: 'Weapon Crafting', group: 'crime', state: 'live',
-    about: 'Craft guns, attachments and ammo from blueprints at the hidden workbench on Route 68.',
-    setup: ['Needs a blueprint from the gang blueprint shop and materials.'],
-    tests: [
-      t('recipe', 'See the recipe', ['Open the workbench with a blueprint.'], 'The recipe for your blueprint shows.'),
-      t('craft', 'Craft', ['Craft with all materials.'], 'Materials are taken and the item is made after 20 seconds.'),
-      t('missing', 'Missing materials', ['Try without enough materials.'], 'Refused and nothing is taken.'),
-      t('uses', 'Blueprint wears out', ['Craft 5 times.'], 'The blueprint is destroyed after 5 crafts.'),
-    ],
-  },
-  {
-    id: 'dook-blackmarket', name: 'DookNet Black Market', group: 'crime', state: 'live',
-    about: 'Trade for a tablet, order goods by rarity, collect them at a random drop-off.',
-    setup: [],
-    tests: [
-      t('tablet', 'Get a tablet', ['Trade with the ped for a tablet.'], 'You get the tablet.'),
-      t('order', 'Place an order', ['Order goods on the tablet.'], '"Order placed. Location sent to GPS." and a drop-off is marked.'),
-      t('collect', 'Collect', ['Go to the drop-off and pick up the package.'], 'The goods arrive.'),
-      t('uses', 'Tablet uses', ['Use the tablet 5 times.'], 'It is used up after 5.'),
-      t('police', 'Police chance', ['Place several orders.'], 'Police are sometimes alerted (about 1 in 5).'),
-    ],
-  },
-
   // ------------------------------------------------------------------ STAFF & DEV
   {
     id: 'dook-admin', name: 'Admin Menu', group: 'dev', state: 'live', staff: true,
@@ -587,7 +453,7 @@ export const PLANS = [
   {
     id: 'dook-dutyzones', name: 'Duty Zones', group: 'core', state: 'live',
     about: 'Geofenced workplaces: leaving the zone clocks you off for that job. (Not used for EMS.)',
-    setup: ['Needs a job that has a duty zone (ask staff which ones).'],
+    setup: ['Lend yourself the police job below (staff can tell you if another job has a zone).'],
     staffSetup: ['/createdutyzone, /dutyzonepoint, /dutyzonefinish, /listdutyzones, /deletedutyzone.'],
     tests: [
       s('create', 'Create a zone', ['Create a zone with at least 3 points.'], 'It saves and shows in /listdutyzones.'),
