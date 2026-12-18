@@ -463,13 +463,4 @@ export const PLANS = [
       s('delete', 'Delete', ['/deletedutyzone.'], 'The zone is removed.'),
     ],
   },
-  {
-    id: 'dook-invtest', name: 'Inventory Contract Harness', group: 'dev', state: 'dev', staff: true,
-    about: 'Console-only checks that every qb-inventory export and event still answers correctly.',
-    setup: ['Server console only: invtest run <id> <label> [ui].'],
-    tests: [
-      t('run', 'Run the harness', ['In the server console run invtest run <your id> check.'], 'All cases pass and your inventory is restored afterwards.'),
-      t('diff', 'Compare runs', ['Run invtest diff between two runs.'], 'No new failures.'),
-    ],
-  },
 ];
