@@ -65,15 +65,6 @@ export const PLANS = [
     ],
   },
   {
-    id: 'dook-npc', name: 'Factions Guide NPC', group: 'core', state: 'live',
-    about: 'Businessman at Legion Square who tells new players about the three factions.',
-    setup: [],
-    tests: [
-      t('ped', 'NPC is there', ['Go to Legion Square (near -262, -963).'], 'The businessman stands still, can\'t be hurt or pushed, and has an "Ask about local factions" target.'),
-      t('menu', 'Faction menu', ['Use the target and open each faction.'], 'Harrow, Dockside and Circuit Runners each show their lore with no broken text, and the menu closes cleanly.'),
-    ],
-  },
-  {
     id: 'dook-phoneguide', name: 'City Guide (Phone)', group: 'core', state: 'live',
     about: 'City Guide app on the yPhone with information for new citizens.',
     setup: [],
@@ -117,8 +108,7 @@ export const PLANS = [
   {
     id: 'dook-laptop', name: 'SteelOS Laptop', group: 'core', state: 'live',
     about: 'The laptop item opens a desktop that launches every job and crime tablet as a window.',
-    setup: ['You need a laptop. Ask a member of staff for one.'],
-    staffSetup: ['/giveitem <id> laptop 1.'],
+    setup: ['Get a laptop with the test kit below.'],
     tests: [
       t('open', 'Desktop opens', ['Use the laptop item.'], 'The desktop shows with only the apps you can use. Nothing has a padlock.'),
       t('window', 'Apps open in windows', ['Open Racing, Tow and Trucking.'], 'Each fits its window with a title bar; maximise and close work.'),
@@ -142,7 +132,7 @@ export const PLANS = [
   {
     id: 'dook-police', name: 'Police Job', group: 'services', state: 'live',
     about: 'Open fork of hd-policejob wired to tk_mdt, tk_jail, tk_evidence and the inventory. Includes firearms authority and crime numbers.',
-    setup: ['Lend yourself the police job below, then clock on at Mission Row. A second tester plays the civilian.', 'F3 opens the police menu. Take what you need from the armoury, evidence bags included.', 'For the armoury check, one tester lends Constable and another lends Sergeant.'],
+    setup: ['Lend yourself the police job below, then clock on at the Rockford police station. A second tester plays the civilian.', 'F3 opens the police menu. Take what you need from the armoury, evidence bags included.', 'For the armoury check, one tester lends Constable and another lends Sergeant.'],
     tests: [
       t('duty', 'Clock on', ['Clock on at the station.'], 'You go on duty and the police menu opens on F3.'),
       t('cuff', 'Cuff, escort and uncuff', ['Cuff a player with /cuff, escort them, then uncuff.'], 'Animations play, the cuffed player can\'t run or use the inventory, and hands-up works.'),
@@ -209,8 +199,15 @@ export const PLANS = [
   {
     id: 'dook-kitchen', name: 'Restaurant Kitchens', group: 'business', state: 'live',
     about: 'Burger Shot and Pearls: real cooking stations, food freshness, order tickets, counter NPC and the Manager PC.',
-    setup: ['Lend yourself a Burger Shot or Pearls job below and clock in at the staff lockers. Ingredients are in the kitchen fridges and stores.', 'Lend Manager for the Manager PC and payroll checks.'],
-    staffSetup: ['Place Pearls stations with /kitchenlayout pearls.'],
+    setup: [
+      'Lend yourself a Burger Shot or Pearls job below and clock in at the staff lockers.',
+      'Buy your ingredients and put them in the kitchen fridge and freezer. The supply shops are side by side at the Vespucci market (by the beach):',
+      'Burger Shot: Organic Produce Supplies LTD sells meat, chicken patties, nuggets, cheese, milk, ice cream, buns, frozen sides and spicy mayo. Potatoes, onions and lettuce are at the Vespucci Fresh Produce Market next door. Cups come from the drinks station and are paid for by the business.',
+      'Pearls: catch the fish yourself (any white fish or salmon). Flour, tomatoes, potatoes and lettuce are at the Vespucci Fresh Produce Market; buns, rice, pasta, eggs, cream, mayo and squid at Organic Produce Supplies; lemon juice, sparkling water, sugar and water at Catering Alcohol Supplies LTD.',
+      'Meat, cheese and milk are also at the City Abattoir & Dairy Distributors by the docks. If a market is out of stock, ask staff to fill it.',
+      'Lend Manager for the Manager PC and payroll checks.',
+    ],
+    staffSetup: ['Place Pearls stations with /kitchenlayout pearls.', 'Empty wholesalers? /fillwholesale tops up the abattoir and Vespucci market (add a wholesaler id and amount to pick one).'],
     tests: [
       t('clock', 'Clock in at the lockers', ['Clock in at the staff lockers.'], 'You go on duty and staff storage opens.'),
       t('grill', 'Grill', ['Cook a patty, flip it, take it off at the right time; then burn one.'], 'The grade matches the timing and burnt food comes out as burntfood.'),
@@ -223,6 +220,7 @@ export const PLANS = [
       t('pc', 'Manager PC', ['As boss open the PC: Roster, Wages, Finances, Recipes.'], 'Every tab loads, hiring/firing works, and finances match the till.'),
       t('payroll', 'Payroll', ['Stay clocked in for a payroll cycle.'], 'Wages come from the business account and are taxed.'),
       t('eat', 'Eating', ['Eat a Perfect burger and an Undercooked one.'], 'Perfect food fills more; undercooked food can make you sick.'),
+      s('wholesale-fill', 'Fill the wholesalers', ['Run /fillwholesale, then visit the abattoir and the Vespucci market.'], 'Every line is in stock at 500 and buying one lowers it by one.'),
     ],
   },
   {

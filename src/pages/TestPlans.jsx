@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check, X, Ban, LogOut, Settings, Download, ChevronDown, ChevronRight,
-  History, Search, ExternalLink, ClipboardPaste, AlertTriangle, Loader2, Briefcase,
+  History, Search, ExternalLink, ClipboardPaste, AlertTriangle, Loader2, Briefcase, Package,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import TestReport from '../components/TestReport';
@@ -369,6 +369,7 @@ const TestPlans = () => {
   const [toast, setToast] = useState('');
   const [viewPick, setViewPick] = useState('player');
   const [jobs, setJobs] = useState({});
+  const [kits, setKits] = useState({});
   const [game, setGame] = useState(null);
   const [lending, setLending] = useState('');
   const sections = useRef({});
@@ -381,7 +382,7 @@ const TestPlans = () => {
       (data.summary || []).forEach((r) => { map[key(r.r, r.t)] = r; });
       setSummary(map);
       setLoadError('');
-      api.jobs().then((j) => setJobs(j.jobs || {})).catch(() => {});
+      api.jobs().then((j) => { setJobs(j.jobs || {}); setKits(j.kits || {}); }).catch(() => {});
     } catch (e) {
       setLoadError(e.message);
     } finally {
@@ -493,9 +494,13 @@ const TestPlans = () => {
       else next[k] = { r, t, s, n, at: Date.now() / 1000 };
       return next;
     });
+    // does this mark finish the plan for this tester? (the server then takes back test kits)
+    const planTests = viewPlans.find((p) => p.id === r)?.tests || [];
+    const done = s !== 'untested' && planTests.every((tc) => tc.id === t || results[key(r, tc.id)]);
     try {
-      const res = await api.mark(token, r, t, s, n);
+      const res = await api.mark(token, r, t, s, n, done);
       if (res.summary) setSummary((m) => ({ ...m, [k]: res.summary }));
+      if (res.kitsReturned) setToast('Plan finished: your test kit has been taken back. Thanks!');
     } catch (e) {
       setResults((m) => ({ ...m, [k]: before }));
       if (e.status === 401) { localStorage.removeItem('tp_token'); setToken(null); setToast('Your sign-in ran out. Sign in again.'); }
@@ -741,12 +746,23 @@ const TestPlans = () => {
                         </ul>
                       </div>
                     )}
-                    {(p.setup.length > 0 || jobs[p.id]) && (
+                    {(p.setup.length > 0 || jobs[p.id] || kits[p.id]) && (
                       <div className="mb-4 bg-[#a37e2c]/10 border border-[#a37e2c]/30 px-4 py-3">
                         <p className="font-ui text-[9px] uppercase tracking-widest text-[#c9a557] mb-1">Before you start</p>
                         <ul className="text-sm text-zinc-300 list-disc ml-4 space-y-0.5">
                           {p.setup.map((s, i) => <li key={i}>{s}</li>)}
                         </ul>
+                        {kits[p.id] && (
+                          <div className="mt-3 pt-3 border-t border-[#a37e2c]/20 flex flex-wrap items-center gap-2 text-sm">
+                            <span className="font-ui text-[9px] uppercase tracking-widest text-[#c9a557] mr-1 inline-flex items-center gap-1"><Package size={11} /> Test kit</span>
+                            {kits[p.id].map((k) => (
+                              <span key={k.name} className="text-zinc-300">
+                                <code className="font-mono text-[#d97706] bg-black/50 px-1.5 py-0.5">/starttest {k.name}</code> gives you a {k.label}
+                              </span>
+                            ))}
+                            <span className="text-xs text-zinc-500 w-full">It's taken back as soon as you've marked every check below, or type /endtest.</span>
+                          </div>
+                        )}
                         {jobs[p.id] && (
                           <div className="mt-3 pt-3 border-t border-[#a37e2c]/20">
                             <div className="flex flex-wrap items-center gap-2">
