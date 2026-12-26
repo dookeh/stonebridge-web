@@ -131,7 +131,7 @@ const Rules = () => {
                   <div className="space-y-8">
                     <RuleItem title="Group Limitations" desc="Criminal activity is limited to no more than 6 in a group (including lookouts). Exception: Gang Wars or defending a legal activity." />
                     <RuleItem title="SMC Interactions" desc="Do not cop-bait or disrupt crime scenes. We require players to treat incarceration realistically and avoid it at all costs." />
-                    <RuleItem title="Scamming Cap" desc="Scamming another player or group of an amount valued at or above $50,000 is not allowed. This includes raffles or lotteries." />
+                    <RuleItem title="Scamming Cap" desc="Scamming another player or group of an amount valued at or above £50,000 is not allowed. This includes raffles or lotteries." />
                     <RuleItem title="Blacklisted Assets" desc="Civilian use of LEO/SMC/Medical clothing or vehicles is prohibited. Stealing AI aircraft or entering the Military Base is forbidden." />
                   </div>
                 </div>

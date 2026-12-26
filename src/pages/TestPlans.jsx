@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check, X, Ban, LogOut, Settings, Download, ChevronDown, ChevronRight,
-  History, Search, ExternalLink, ClipboardPaste, AlertTriangle, Loader2, Briefcase, Package, ShoppingBasket,
+  History, Search, ExternalLink, ClipboardPaste, AlertTriangle, Loader2, Briefcase, Package, ShoppingBasket, ImagePlus,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import TestReport from '../components/TestReport';
+import { ShotLink, ShotStrip } from '../components/Screenshots';
+import { shrink, remember } from '../lib/screenshots';
 import { GROUPS, PLANS } from '../data/testplans';
 import { api, getApiBase, setApiBase } from '../lib/testplanApi';
 import { startCfxLogin, finishCfxLogin, cancelCfxLogin, hasPendingLogin } from '../lib/cfxAuth';
@@ -204,15 +206,54 @@ function ServerSettings({ onClose, onSaved }) {
 }
 
 // ------------------------------------------------------------------ one test case
-function TestCase({ plan, tc, index, result, team, user, onMark }) {
+function TestCase({ plan, tc, index, result, team, user, token, shotCfg, onMark, onShots, onError }) {
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState(result?.n || '');
   const [history, setHistory] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const picker = useRef(null);
+  const shots = result?.p || [];
+  const canAdd = !!(shotCfg && result && !saving && !uploading && shots.length < shotCfg.max);
+
+  const addFiles = async (list) => {
+    const files = Array.from(list || []).filter((f) => f.type.startsWith('image/'));
+    if (!files.length || uploading) return;
+    if (!shotCfg) return;
+    if (!result) { onError(new Error('Pick Pass, Fail or Blocked first.')); return; }
+    const room = shotCfg.max - shots.length;
+    setUploading(true);
+    try {
+      for (const f of files.slice(0, room)) {
+        const data = await shrink(f, shotCfg.kb);
+        const res = await api.addShot(token, plan.id, tc.id, data);
+        remember(res.id, data);
+        onShots(plan.id, tc.id, (ids) => [...ids, res.id]);
+      }
+      if (files.length > room) onError(new Error(`You can add ${shotCfg.max} screenshots to a check.`));
+      setHistory(null);
+    } catch (e) {
+      onError(e);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeShot = async (id) => {
+    try {
+      await api.delShot(token, id);
+      onShots(plan.id, tc.id, (ids) => ids.filter((x) => x !== id));
+      setHistory(null);
+    } catch (e) {
+      onError(e);
+    }
+  };
 
   useEffect(() => { setNote(result?.n || ''); }, [result?.n]);
 
   const set = async (s, n = note) => {
+    if (s === 'untested' && shots.length && !window.confirm('Clearing this result also deletes its screenshots. Clear it?')) return;
     setSaving(true);
     try {
       await onMark(plan.id, tc.id, s, n);
@@ -264,7 +305,7 @@ function TestCase({ plan, tc, index, result, team, user, onMark }) {
               return (
                 <button
                   key={id}
-                  disabled={!user || saving}
+                  disabled={!user || saving || uploading}
                   onClick={() => set(active ? 'untested' : id)}
                   title={user ? (active ? 'Clear result' : `Mark ${s.label.toLowerCase()}`) : 'Sign in to save results'}
                   className={`flex-1 flex items-center justify-center gap-1 border text-[11px] font-black uppercase py-1.5 transition-colors disabled:cursor-not-allowed ${
@@ -291,8 +332,8 @@ function TestCase({ plan, tc, index, result, team, user, onMark }) {
               </>
             )}
           </p>
-          <div className="flex gap-3 text-[11px]">
-            {user && <button onClick={() => setNoteOpen((v) => !v)} className="text-zinc-500 hover:text-[#d97706] uppercase font-bold">{result?.n ? 'Edit note' : 'Add note'}</button>}
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] [&>button]:whitespace-nowrap">
+            {user && <button onClick={() => setNoteOpen((v) => !v)} className="text-zinc-500 hover:text-[#d97706] uppercase font-bold">{result?.n || shots.length ? 'Edit note' : 'Add note'}{shotCfg && !shots.length ? ' / screenshot' : ''}</button>}
             <button onClick={loadHistory} className="text-zinc-500 hover:text-[#d97706] uppercase font-bold inline-flex items-center gap-1"><History size={11} /> Testers & history</button>
           </div>
         </div>
@@ -301,9 +342,16 @@ function TestCase({ plan, tc, index, result, team, user, onMark }) {
       {result?.n && !noteOpen && (
         <p className="mt-3 ml-7 text-sm font-typewriter text-zinc-300 bg-black/50 border border-white/5 px-3 py-2 whitespace-pre-wrap">{result.n}</p>
       )}
+      {shots.length > 0 && !noteOpen && <div className="mt-2 ml-7"><ShotLink token={token} ids={shots} /></div>}
 
       {noteOpen && user && (
-        <div className="mt-3 ml-7">
+        <div
+          className={`mt-3 ml-7 ${dragging ? 'outline outline-2 outline-offset-4 outline-[#d97706]' : ''}`}
+          onPaste={(e) => { if (shotCfg && e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } }}
+          onDragOver={(e) => { if (shotCfg) { e.preventDefault(); setDragging(true); } }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => { if (shotCfg) { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); } }}
+        >
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -312,6 +360,26 @@ function TestCase({ plan, tc, index, result, team, user, onMark }) {
             placeholder="What happened? Where were you, what did you press, any error on screen?"
             className="w-full bg-black border border-zinc-700 focus:border-[#d97706] outline-none p-2 text-sm font-typewriter"
           />
+          {shotCfg && (
+            <div className="my-2">
+              <div className="flex flex-wrap gap-2">
+                <ShotStrip token={token} ids={shots} onRemove={removeShot} />
+                {shots.length < shotCfg.max && (
+                  <button
+                    onClick={() => picker.current?.click()}
+                    disabled={!canAdd}
+                    title={result ? '' : 'Pick Pass, Fail or Blocked first'}
+                    className="w-28 h-16 border border-dashed border-zinc-600 hover:border-[#d97706] text-zinc-400 hover:text-[#d97706] text-[11px] font-bold flex flex-col items-center justify-center gap-1 disabled:opacity-40 disabled:hover:border-zinc-600 disabled:hover:text-zinc-400"
+                  >
+                    {uploading ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />}
+                    {uploading ? 'Uploading' : 'Add screenshot'}
+                  </button>
+                )}
+              </div>
+              <input ref={picker} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+              <p className="text-[11px] text-zinc-500 mt-1">Or paste with Ctrl+V, or drop a picture here. Up to {shotCfg.max}; they save straight away.</p>
+            </div>
+          )}
           <div className="flex gap-2 mt-1">
             <button
               disabled={saving || !result}
@@ -334,7 +402,8 @@ function TestCase({ plan, tc, index, result, team, user, onMark }) {
               {m.av && <img src={m.av} alt="" className="w-4 h-4 rounded-full mt-px" />}
               <span><b className="text-zinc-300">{m.by}</b> <span className={STATUS[m.s]?.text}>{STATUS[m.s]?.label}</span>
                 <span className="text-zinc-600"> · {ago(m.at)}</span>
-                {m.n ? <span className="font-typewriter text-zinc-500">: {m.n}</span> : null}</span>
+                {m.n ? <span className="font-typewriter text-zinc-500">: {m.n}</span> : null}
+                <ShotLink token={user && token} ids={m.p} className="ml-2" /></span>
             </p>
           ))}
           <p className="font-ui text-[9px] uppercase tracking-widest text-[#a37e2c] pt-2">Every change</p>
@@ -370,6 +439,7 @@ const TestPlans = () => {
   const [viewPick, setViewPick] = useState('player');
   const [jobs, setJobs] = useState({});
   const [kits, setKits] = useState({});
+  const [shotCfg, setShotCfg] = useState(null); // null until the server says it takes screenshots
   const [game, setGame] = useState(null);
   const [lending, setLending] = useState('');
   const sections = useRef({});
@@ -382,7 +452,7 @@ const TestPlans = () => {
       (data.summary || []).forEach((r) => { map[key(r.r, r.t)] = r; });
       setSummary(map);
       setLoadError('');
-      api.jobs().then((j) => { setJobs(j.jobs || {}); setKits(j.kits || {}); }).catch(() => {});
+      api.jobs().then((j) => { setJobs(j.jobs || {}); setKits(j.kits || {}); setShotCfg(j.shots || null); }).catch(() => {});
     } catch (e) {
       setLoadError(e.message);
     } finally {
@@ -491,14 +561,18 @@ const TestPlans = () => {
     setResults((m) => {
       const next = { ...m };
       if (s === 'untested') delete next[k];
-      else next[k] = { r, t, s, n, at: Date.now() / 1000 };
+      else next[k] = { r, t, s, n, at: Date.now() / 1000, p: before?.p };
       return next;
     });
     // does this mark finish the plan for this tester? (the server then takes back test kits)
-    const planTests = viewPlans.find((p) => p.id === r)?.tests || [];
+    const plan = viewPlans.find((p) => p.id === r);
+    const planTests = plan?.tests || [];
+    // names for the Discord ticket a fail opens
+    const check = s === 'fail' ? planTests.find((tc) => tc.id === t) : null;
+    const info = check ? { plan: plan.name, check: check.title, expected: check.expect } : undefined;
     const done = s !== 'untested' && planTests.every((tc) => tc.id === t || results[key(r, tc.id)]);
     try {
-      const res = await api.mark(token, r, t, s, n, done);
+      const res = await api.mark(token, r, t, s, n, done, info);
       if (res.summary) setSummary((m) => ({ ...m, [k]: res.summary }));
       if (res.kitsReturned) setToast(done ? 'Plan finished: your test kit has been taken back. Thanks!' : 'That test kit has been taken back.');
     } catch (e) {
@@ -506,6 +580,15 @@ const TestPlans = () => {
       if (e.status === 401) { localStorage.removeItem('tp_token'); setToken(null); setToast('Your sign-in ran out. Sign in again.'); }
       else setToast(e.message);
     }
+  };
+
+  const setShots = (r, t, change) => setResults((m) => {
+    const k = key(r, t);
+    return m[k] ? { ...m, [k]: { ...m[k], p: change(m[k].p || []) } } : m;
+  });
+  const shotError = (e) => {
+    if (e.status === 401) { localStorage.removeItem('tp_token'); setToken(null); setToast('Your sign-in ran out. Sign in again.'); }
+    else setToast(e.message);
   };
 
   const view = user?.staff ? viewPick : 'player';
@@ -836,7 +919,11 @@ const TestPlans = () => {
                           result={user ? results[key(p.id, tc.id)] : null}
                           team={summary[key(p.id, tc.id)]}
                           user={user}
+                          token={token}
+                          shotCfg={shotCfg}
                           onMark={mark}
+                          onShots={setShots}
+                          onError={shotError}
                         />
                       ))}
                     </ul>

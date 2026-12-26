@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, Loader2, RefreshCw, Search, X } from 'lucide-react';
 import { GROUPS, PLANS } from '../data/testplans';
+import { ShotLink } from './Screenshots';
 import { api } from '../lib/testplanApi';
 
 // Staff-only report: every tester's current result on every check.
@@ -103,10 +104,10 @@ export default function TestReport({ token }) {
   }), [marks, tester, status, ql]);
 
   const exportResults = () => {
-    const out = [['Resource', 'Plan', 'Check', 'Checks', 'Tester', 'Result', 'When', 'Note']];
+    const out = [['Resource', 'Plan', 'Check', 'Checks', 'Tester', 'Result', 'When', 'Note', 'Screenshots']];
     rows.forEach((r) => {
       const c = CHECKS[`${r.r}/${r.t}`];
-      out.push([r.r, c?.plan || '(removed)', c?.title || r.t, c?.staff ? 'Staff' : 'Player', r.by, STATUS[r.s]?.label, new Date(r.at * 1000).toISOString(), r.n]);
+      out.push([r.r, c?.plan || '(removed)', c?.title || r.t, c?.staff ? 'Staff' : 'Player', r.by, STATUS[r.s]?.label, new Date(r.at * 1000).toISOString(), r.n, r.p?.length || 0]);
     });
     downloadCsv('stonebridge-test-report', out);
   };
@@ -267,7 +268,7 @@ export default function TestReport({ token }) {
                     <td className="px-3 py-2 text-zinc-400">{c?.plan || <span className="text-zinc-600">{r.r} (removed)</span>}</td>
                     <td className="px-3 py-2">{c?.title || r.t}{c?.staff && <span className="ml-2 text-[9px] font-ui uppercase text-zinc-500 border border-zinc-700 px-1">Staff</span>}</td>
                     <td className={`px-3 py-2 font-bold ${STATUS[r.s]?.text}`}>{STATUS[r.s]?.label}</td>
-                    <td className="px-3 py-2 font-typewriter text-zinc-400 text-xs whitespace-pre-wrap max-w-md">{r.n}</td>
+                    <td className="px-3 py-2 font-typewriter text-zinc-400 text-xs whitespace-pre-wrap max-w-md">{r.n}{r.p?.length ? <div className={r.n ? 'mt-1' : ''}><ShotLink token={token} ids={r.p} /></div> : null}</td>
                   </tr>
                 );
               })}
