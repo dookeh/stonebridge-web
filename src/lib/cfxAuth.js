@@ -71,9 +71,11 @@ export function hasPendingLogin() {
 }
 
 // Decrypts the block the forum showed (RSA PKCS#1 v1.5) and returns the user API key.
+// The pending sign-in is kept so the tester can retry if the game server can't be reached;
+// call cancelCfxLogin() once the server has answered.
 export function finishCfxLogin(pasted) {
   const pending = JSON.parse(sessionStorage.getItem(PENDING) || 'null');
-  if (!pending) throw new Error('Start the sign-in again: this browser tab has no sign-in in progress.');
+  if (!pending) throw new Error('This tab has no sign-in in progress, so that code can\'t be used. Open Cfx.re again for a new one.');
 
   const clean = String(pasted || '').replace(/[^A-Za-z0-9+/=]/g, '');
   if (clean.length < 100) throw new Error('That doesn\'t look like the code from Cfx.re. Copy the whole block.');
@@ -99,7 +101,6 @@ export function finishCfxLogin(pasted) {
   const payload = JSON.parse(new TextDecoder().decode(bytes.slice(sep + 1)));
   if (payload.nonce !== pending.nonce) throw new Error('This code belongs to an older sign-in. Start again.');
   if (!payload.key) throw new Error('Cfx.re did not include a key. Start again.');
-  sessionStorage.removeItem(PENDING);
   return payload.key;
 }
 

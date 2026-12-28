@@ -100,8 +100,12 @@ function SignIn({ onClose, onSignedIn }) {
     try {
       const userKey = finishCfxLogin(code);
       const res = await api.login(userKey);
+      cancelCfxLogin();
       onSignedIn(res.token, res.user);
     } catch (e) {
+      // the server answered and said no: that code is used up. Anything else can be retried.
+      if (e.status && e.status < 500) { cancelCfxLogin(); setCode(''); }
+      if (!hasPendingLogin()) setStep(1);
       setError(e.message);
     } finally {
       setBusy(false);
