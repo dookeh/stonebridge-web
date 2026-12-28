@@ -8,7 +8,7 @@ import Dockside from './pages/Dockside';
 import CircuitRunners from './pages/CircuitRunners';
 // Unlisted page, only reachable by its URL. The path is set by REACT_APP_TESTPLANS_PATH
 // (Vercel env var / .env.local), never in this public repo. No path set = no page.
-const TestPlans = lazy(() => import('./pages/TestPlans'));
+const TestPlans = lazy(() => import(/* webpackChunkName: "page2" */ './pages/TestPlans'));
 const TEST_PLANS_PATH = process.env.REACT_APP_TESTPLANS_PATH;
 
 function ScrollToTop() {
