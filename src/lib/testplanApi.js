@@ -1,7 +1,9 @@
 // Talks to the dook-testplan resource on the game server.
 // POSTs are JSON sent as text/plain so the browser skips the CORS preflight.
 
-const DEFAULT_API = process.env.REACT_APP_TESTPLAN_API || 'http://localhost:30120/dook-testplan';
+// The live site goes through api/testplan (see that file); local development talks to a local server.
+const DEFAULT_API = process.env.REACT_APP_TESTPLAN_API
+  || (process.env.NODE_ENV === 'production' ? `${window.location.origin}/api/testplan` : 'http://localhost:30120/dook-testplan');
 
 export function getApiBase() {
   return (localStorage.getItem('tp_api') || DEFAULT_API).replace(/\/+$/, '');
