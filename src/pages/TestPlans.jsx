@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check, X, Ban, LogOut, Settings, Download, ChevronDown, ChevronRight,
-  History, Search, ExternalLink, ClipboardPaste, AlertTriangle, Loader2, Briefcase, Package, ShoppingBasket, ImagePlus,
+  History, Search, AlertTriangle, Loader2, Briefcase, Package, ShoppingBasket, ImagePlus,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import TestReport from '../components/TestReport';
@@ -9,7 +9,7 @@ import { ShotLink, ShotStrip } from '../components/Screenshots';
 import { shrink, remember } from '../lib/screenshots';
 import { GROUPS, PLANS } from '../data/testplans';
 import { api, getApiBase, setApiBase } from '../lib/testplanApi';
-import { startCfxLogin, finishCfxLogin, cancelCfxLogin, hasPendingLogin } from '../lib/cfxAuth';
+import { discordUrl, takeDiscordReturn, discordSignedIn } from '../lib/discordAuth';
 
 const STATUS = {
   pass: { label: 'Pass', icon: Check, on: 'bg-emerald-600 text-white border-emerald-600', dot: 'bg-emerald-500', text: 'text-emerald-400' },
@@ -75,92 +75,46 @@ function countFor(plan, results) {
 }
 
 // ------------------------------------------------------------------ sign-in dialog
-function SignIn({ onClose, onSignedIn }) {
-  const [step, setStep] = useState(hasPendingLogin() ? 2 : 1);
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+function SignIn({ onClose, busy, error }) {
+  const [opening, setOpening] = useState(false);
+  const [problem, setProblem] = useState('');
+  const working = busy || opening;
 
   const open = async () => {
-    setError('');
-    const win = window.open('', '_blank');
+    setOpening(true);
+    setProblem('');
     try {
-      const url = await startCfxLogin();
-      if (win) win.location.href = url; else window.open(url, '_blank');
-      setStep(2);
+      const { clientId } = await api.auth();
+      window.location.assign(discordUrl(clientId));
     } catch (e) {
-      if (win) win.close();
-      setError('Your browser could not create the sign-in keys. Try an up-to-date Chrome, Edge or Firefox.');
+      setProblem(e.status === 404 ? 'The game server needs updating before you can sign in with Discord.' : e.message);
+      setOpening(false);
     }
   };
 
-  const submit = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      const userKey = finishCfxLogin(code);
-      const res = await api.login(userKey);
-      cancelCfxLogin();
-      onSignedIn(res.token, res.user);
-    } catch (e) {
-      // the server answered and said no: that code is used up. Anything else can be retried.
-      if (e.status && e.status < 500) { cancelCfxLogin(); setCode(''); }
-      if (!hasPendingLogin()) setStep(1);
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  const shownError = problem || (!opening && error);
   return (
     <div className="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="w-full max-w-lg bg-[#121214] border border-[#a37e2c]/40 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-md bg-[#121214] border border-[#a37e2c]/40 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="border-b border-white/10 px-6 py-4 flex items-center justify-between">
-          <h3 className="font-header uppercase italic text-xl">Sign in with <span className="text-[#d97706]">Cfx.re</span></h3>
-          <button onClick={onClose} className="text-zinc-500 hover:text-white"><X size={18} /></button>
+          <h3 className="font-header uppercase italic text-xl">Tester <span className="text-[#d97706]">sign-in</span></h3>
+          <button onClick={onClose} aria-label="Close" className="text-zinc-500 hover:text-white"><X size={18} /></button>
         </div>
         <div className="p-6 space-y-5 text-sm">
           <p className="text-zinc-400 leading-relaxed">
-            Your Cfx.re forum name goes on every result you save, so the team can see who tested what.
-            The page only asks to read your name. It can't post or see anything else.
+            You need the tester role on the Stonebridge Discord. Your Discord name goes on every result you save.
+            The page only asks to see who you are. It can't post or read messages.
           </p>
-
-          <div className={`flex gap-4 ${step === 1 ? '' : 'opacity-60'}`}>
-            <span className="font-ui text-[#d97706] text-xs pt-1">01</span>
-            <div className="flex-1">
-              <p className="font-bold mb-2">Approve on Cfx.re</p>
-              <p className="text-zinc-500 mb-3">A new tab opens on forum.cfx.re. Sign in there if asked, then press <b className="text-zinc-300">Authorize</b>.</p>
-              <button onClick={open} className="inline-flex items-center gap-2 bg-[#d97706] hover:bg-[#b45309] text-black font-black uppercase text-xs px-4 py-2">
-                <ExternalLink size={14} /> {step === 1 ? 'Open Cfx.re' : 'Open Cfx.re again'}
-              </button>
-            </div>
-          </div>
-
-          <div className={`flex gap-4 ${step === 2 ? '' : 'opacity-40 pointer-events-none'}`}>
-            <span className="font-ui text-[#d97706] text-xs pt-1">02</span>
-            <div className="flex-1">
-              <p className="font-bold mb-2">Paste the code back here</p>
-              <p className="text-zinc-500 mb-3">Cfx.re shows a block of letters and numbers. Copy all of it.</p>
-              <textarea
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                rows={4}
-                placeholder="Paste the whole block from Cfx.re"
-                className="w-full bg-black border border-zinc-700 focus:border-[#d97706] outline-none p-3 font-mono text-xs text-zinc-300 resize-none"
-              />
-              <button
-                onClick={submit}
-                disabled={busy || code.trim().length < 50}
-                className="mt-3 inline-flex items-center gap-2 bg-white text-black font-black uppercase text-xs px-4 py-2 disabled:opacity-40"
-              >
-                {busy ? <Loader2 size={14} className="animate-spin" /> : <ClipboardPaste size={14} />} Sign in
-              </button>
-            </div>
-          </div>
-
-          {error && (
-            <div className="flex gap-2 items-start border border-red-800 bg-red-950/40 text-red-300 p-3">
-              <AlertTriangle size={16} className="shrink-0 mt-0.5" /> <span>{error}</span>
+          <button
+            onClick={open}
+            disabled={working}
+            className="w-full inline-flex items-center justify-center gap-2 bg-[#5865F2] hover:bg-[#4752C4] text-white font-black uppercase text-sm px-4 py-3 disabled:opacity-60"
+          >
+            {working && <Loader2 size={16} className="animate-spin" />} {busy ? 'Signing you in' : 'Sign in with Discord'}
+          </button>
+          {shownError && (
+            <div role="alert" className="flex gap-2 items-start border border-red-800 bg-red-950/40 text-red-300 p-3">
+              <AlertTriangle size={16} className="shrink-0 mt-0.5" /> <span>{shownError}</span>
             </div>
           )}
         </div>
@@ -434,6 +388,8 @@ const TestPlans = () => {
   const [token, setToken] = useState(() => localStorage.getItem('tp_token'));
   const [user, setUser] = useState(null);
   const [showSignIn, setShowSignIn] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const [signInError, setSignInError] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
@@ -544,6 +500,7 @@ const TestPlans = () => {
   }, [filter, query]);
 
   const signedIn = (tok, u) => {
+    discordSignedIn();
     localStorage.setItem('tp_token', tok);
     setToken(tok);
     setUser(u);
@@ -551,10 +508,22 @@ const TestPlans = () => {
     setToast(`Signed in as ${u.name}`);
   };
 
+  // back from Discord with a one-time code
+  useEffect(() => {
+    const back = takeDiscordReturn();
+    if (!back) return;
+    setShowSignIn(true);
+    if (back.error) { setSignInError(back.error); return; }
+    setSigningIn(true);
+    api.login(back.code, back.redirect, back.old)
+      .then((res) => signedIn(res.token, res.user))
+      .catch((e) => setSignInError(e.message))
+      .finally(() => setSigningIn(false));
+  }, []); // runs once, on arrival
+
   const signOut = async () => {
     try { await api.logout(token); } catch { /* already gone */ }
     localStorage.removeItem('tp_token');
-    cancelCfxLogin();
     setToken(null);
     setUser(null);
   };
@@ -671,8 +640,8 @@ const TestPlans = () => {
             <p className="font-typewriter text-zinc-500 text-sm mb-1">Stonebridge Works Department // Quality Control</p>
             <h1 className="font-header uppercase italic text-4xl md:text-5xl tracking-tight">Test <span className="text-[#d97706]">Plans</span></h1>
             <p className="text-zinc-400 text-sm mt-2 max-w-2xl">
-              Every Stonebridge-built system, with what to do and what should happen. Sign in with your Cfx.re
-              account, work through a plan in game, and mark each check. Your name goes on every result.
+              Every Stonebridge-built system, with what to do and what should happen. Sign in with
+              Discord, work through a plan in game, and mark each check. Your name goes on every result.
             </p>
           </div>
 
@@ -705,7 +674,7 @@ const TestPlans = () => {
               null
             ) : (
               <button onClick={() => setShowSignIn(true)} className="bg-[#d97706] hover:bg-[#b45309] text-black px-5 py-3 font-black uppercase text-xs shadow-[0_0_15px_rgba(217,119,6,0.3)]">
-                Sign in with Cfx.re
+                Sign in with Discord
               </button>
             )}
             <button onClick={() => setShowSettings(true)} title="Server link" className="border border-zinc-800 hover:border-[#d97706] text-zinc-500 hover:text-[#d97706] p-3"><Settings size={16} /></button>
@@ -800,7 +769,7 @@ const TestPlans = () => {
         <main className="space-y-10 min-w-0">
           {!user && (
             <p className="text-sm text-zinc-500 border border-dashed border-zinc-800 px-4 py-3">
-              You're reading the plans. <button onClick={() => setShowSignIn(true)} className="text-[#d97706] underline">Sign in with Cfx.re</button> to mark checks.
+              You're reading the plans. <button onClick={() => setShowSignIn(true)} className="text-[#d97706] underline">Sign in with Discord</button> to mark checks.
             </p>
           )}
           {visible.length === 0 && <p className="text-zinc-500">Nothing matches that filter.</p>}
@@ -904,7 +873,7 @@ const TestPlans = () => {
                             </div>
                             <p className="text-xs text-zinc-500 mt-2">
                               {!user
-                                ? 'Sign in, then be in the city on the same Cfx.re account.'
+                                ? 'Sign in, then be in the city with Discord open on the same account.'
                                 : game && !game.online
                                   ? 'Join the city and load a character first, then press a job.'
                                   : `Your own job comes back when you press Hand back, type /testjob done, or next load in. In game you can also type /testjob ${p.id.replace(/^dook-/, '')} 1.`}
@@ -941,7 +910,7 @@ const TestPlans = () => {
 
       )}
 
-      {showSignIn && <SignIn onClose={() => setShowSignIn(false)} onSignedIn={signedIn} />}
+      {showSignIn && <SignIn onClose={() => { setShowSignIn(false); setSignInError(''); }} busy={signingIn} error={signInError} />}
       {showSettings && <ServerSettings onClose={() => setShowSettings(false)} onSaved={load} />}
       {toast && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] bg-zinc-900 border border-[#d97706] px-4 py-2 text-sm">{toast}</div>
