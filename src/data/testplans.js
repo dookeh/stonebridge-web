@@ -160,9 +160,9 @@ export const PLANS = [
   {
     id: 'dook-police', name: 'Police Job', group: 'services', state: 'live',
     about: 'Open fork of hd-policejob wired to tk_mdt, tk_jail, tk_evidence and the inventory. Includes firearms authority and crime numbers.',
-    setup: ['Lend yourself the police job below, then walk into the Rockford police station: its duty zone puts you on duty. A second tester plays the civilian.', 'F3 opens the police menu. Take what you need from the armoury, evidence bags included.', 'For the armoury check, one tester lends Constable and another lends Sergeant.'],
+    setup: ['Lend yourself the police job below, then sign on at the front desk in the Rockford police station: Front Desk > Toggle Duty. You stay on duty when you leave. A second tester plays the civilian.', 'F3 opens the police menu. Take what you need from the armoury, evidence bags included.', 'For the armoury check, one tester lends Constable and another lends Sergeant.'],
     tests: [
-      t('duty', 'On duty at the station', ['Walk into the Rockford police station.'], 'You go on duty by yourself and the police menu opens on F3.'),
+      t('duty', 'On duty at the station', ['At the Rockford police station, use the Front Desk, pick Toggle Duty and sign on.', 'Press F3.'], 'You are told you are on duty, the police menu opens, and you stay on duty when you leave the station.'),
       t('cuff', 'Cuff, escort and uncuff', ['Cuff a player with /cuff, escort them, then uncuff.'], 'Animations play, the cuffed player can\'t run or use the inventory, and hands-up works.'),
       t('vehicle', 'Put in vehicle', ['Escort a cuffed player to a car within 6 m and put them in; then try a car far away.'], 'They go in the nearby car. The far car is refused with a notice.'),
       t('search', 'Frisk and search', ['Frisk a player, then do a full search while they are cuffed.'], 'Frisk keeps bags closed; full search opens containers and is logged.'),
@@ -215,7 +215,7 @@ export const PLANS = [
   {
     id: 'dook-csgas', name: 'CS Gas Spray', group: 'services', state: 'live',
     about: 'Pepper spray weapon with limited uses, coughing and blurred vision. Gas masks protect.',
-    setup: ['Lend yourself police Constable below, walk into the Rockford police station to go on duty, and take the CS spray from the armoury. A second tester is the target. For the gas mask check they buy a gas mask (mask 38, 46 or 175) at a clothing shop.'],
+    setup: ['Lend yourself police Constable below, sign on at the Rockford police station (Front Desk > Toggle Duty), and take the CS spray from the armoury. A second tester is the target. For the gas mask check they buy a gas mask (mask 38, 46 or 175) at a clothing shop.'],
     tests: [
       t('spray', 'Spray a player', ['Spray a player within 5 m.'], 'They cough with blurred vision for about 10 seconds.'),
       t('mask', 'Gas mask protects', ['The target wears a gas mask; spray again.'], 'They are not affected.'),
@@ -600,15 +600,15 @@ export const PLANS = [
   },
   {
     id: 'dook-dutyzones', name: 'Duty Zones', group: 'core', state: 'live',
-    about: 'Geofenced workplaces: walking into the zone puts you on duty for that job and leaving takes you off. (Not used for EMS.)',
-    setup: ['Lend yourself the police job below (staff can tell you if another job has a zone).'],
+    about: 'Geofenced workplaces: walking into the zone puts you on duty for that job and leaving takes you off. Police and EMS don\'t use zones: they sign on at their station.',
+    setup: ['Stand outside Burger Shot, then lend yourself the Burger Shot job below. The whole restaurant is the duty zone.', 'For the last check, lend the police job from the Police Job plan or the EMS job from the Ambulance Service plan.'],
     staffSetup: ['/createdutyzone, /dutyzonepoint, /dutyzonefinish, /listdutyzones, /deletedutyzone.'],
     tests: [
       s('create', 'Create a zone', ['Create a zone with at least 3 points.'], 'It saves and shows in /listdutyzones.'),
-      t('enter', 'Enter the zone', ['With the job but off duty, walk into its zone.'], 'You go on duty with a notice.'),
-      t('leave', 'Leave the zone', ['On duty, walk out of the zone.'], 'You go off duty with a notice.'),
-      t('inside', 'Stay inside', ['On duty, stay inside.'], 'You stay on duty.'),
-      t('ems', 'EMS not affected', ['On duty as EMS, leave the hospital.'], 'You stay on duty.'),
+      t('enter', 'Enter the zone', ['With the Burger Shot job, off duty, walk into Burger Shot.'], 'You go on duty with a notice.'),
+      t('leave', 'Leave the zone', ['On duty, walk out of Burger Shot and away from the building.'], 'You go off duty with a notice.'),
+      t('inside', 'Stay inside', ['On duty, walk around inside Burger Shot for a couple of minutes.'], 'You stay on duty.'),
+      t('ems', 'Police and EMS not affected', ['Sign on as police at the Rockford front desk, or as EMS at a hospital reception.', 'Leave the building.'], 'You stay on duty.'),
       s('delete', 'Delete', ['/deletedutyzone.'], 'The zone is removed.'),
     ],
   },

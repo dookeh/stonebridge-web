@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, Loader2, RefreshCw, Search, X } from 'lucide-react';
 import { GROUPS, PLANS } from '../data/testplans';
 import { ShotLink } from './Screenshots';
+import { REPLY_KINDS, ReplyEditor, StaffReply } from './StaffReply';
 import { api } from '../lib/testplanApi';
 
 // Staff-only report: every tester's current result on every check.
@@ -21,6 +22,9 @@ PLANS.forEach((p) => p.tests.forEach((tc) => {
   CHECKS[`${p.id}/${tc.id}`] = { plan: p.name, group: p.group, title: tc.title, staff: !!(p.staff || tc.staff) };
   TOTAL += 1;
 }));
+
+// A fail or blocked result staff haven't answered, or that was saved again after the answer.
+const needsReply = (r) => r.s !== 'pass' && !!CHECKS[`${r.r}/${r.t}`] && !r.y?.new;
 
 function downloadCsv(name, rows) {
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -48,6 +52,7 @@ export default function TestReport({ token }) {
   const [status, setStatus] = useState('all');
   const [q, setQ] = useState('');
   const [busyLog, setBusyLog] = useState(false);
+  const [replying, setReplying] = useState(''); // resource/test/tester
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,6 +67,12 @@ export default function TestReport({ token }) {
     }
   }, [token]);
   useEffect(() => { load(); }, [load]);
+
+  const sendReply = async (r, kind, text) => {
+    const res = await api.reply(token, r.r, r.t, r.id, kind, text);
+    setMarks((list) => list.map((m) => (m.r === r.r && m.t === r.t && m.id === r.id ? { ...m, y: res.reply } : m)));
+  };
+  const waiting = useMemo(() => (marks || []).filter(needsReply).length, [marks]);
 
   const testers = useMemo(() => {
     const m = {};
@@ -97,17 +108,17 @@ export default function TestReport({ token }) {
   const ql = q.trim().toLowerCase();
   const rows = useMemo(() => (marks || []).filter((r) => {
     if (tester && String(r.id) !== tester) return false;
-    if (status !== 'all' && r.s !== status) return false;
+    if (status === 'reply' ? !needsReply(r) : status !== 'all' && r.s !== status) return false;
     if (!ql) return true;
     const c = CHECKS[`${r.r}/${r.t}`];
     return r.r.includes(ql) || (c && (c.plan.toLowerCase().includes(ql) || c.title.toLowerCase().includes(ql)));
   }), [marks, tester, status, ql]);
 
   const exportResults = () => {
-    const out = [['Resource', 'Plan', 'Check', 'Checks', 'Tester', 'Result', 'When', 'Note', 'Screenshots']];
+    const out = [['Resource', 'Plan', 'Check', 'Checks', 'Tester', 'Result', 'When', 'Note', 'Screenshots', 'Staff reply']];
     rows.forEach((r) => {
       const c = CHECKS[`${r.r}/${r.t}`];
-      out.push([r.r, c?.plan || '(removed)', c?.title || r.t, c?.staff ? 'Staff' : 'Player', r.by, STATUS[r.s]?.label, new Date(r.at * 1000).toISOString(), r.n, r.p?.length || 0]);
+      out.push([r.r, c?.plan || '(removed)', c?.title || r.t, c?.staff ? 'Staff' : 'Player', r.by, STATUS[r.s]?.label, new Date(r.at * 1000).toISOString(), r.n, r.p?.length || 0, r.y ? [REPLY_KINDS[r.y.k]?.heading, r.y.n].filter(Boolean).join('. ') : '']);
     });
     downloadCsv('stonebridge-test-report', out);
   };
@@ -156,10 +167,11 @@ export default function TestReport({ token }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <Stat value={testers.length} label="Testers" />
         <Stat value={`${coverage.covered}/${TOTAL}`} label="Checks tested by anyone" />
         <Stat value={coverage.failing} label="Checks with a fail" cls={coverage.failing ? 'text-red-400' : ''} />
+        <Stat value={waiting} label="Waiting for a reply" cls={waiting ? 'text-[#d97706]' : ''} />
         <Stat value={marks.length} label="Results saved" />
       </div>
 
@@ -221,7 +233,7 @@ export default function TestReport({ token }) {
       <section>
         <div className="flex flex-wrap items-center gap-2 mb-3">
           <p className="font-ui text-[9px] uppercase tracking-[0.2em] text-[#a37e2c] mr-2">Results ({rows.length})</p>
-          {[['all', 'All'], ['fail', 'Failed'], ['blocked', 'Blocked'], ['pass', 'Passed']].map(([id, label]) => (
+          {[['all', 'All'], ['reply', `Needs a reply (${waiting})`], ['fail', 'Failed'], ['blocked', 'Blocked'], ['pass', 'Passed']].map(([id, label]) => (
             <button
               key={id}
               onClick={() => setStatus(id)}
@@ -261,14 +273,20 @@ export default function TestReport({ token }) {
               {rows.length === 0 && <tr><td colSpan={6} className="px-3 py-4 text-zinc-500">Nothing matches.</td></tr>}
               {rows.map((r) => {
                 const c = CHECKS[`${r.r}/${r.t}`];
+                const id = `${r.r}/${r.t}/${r.id}`;
                 return (
-                  <tr key={`${r.r}/${r.t}/${r.id}`} className="border-t border-white/5 align-top">
+                  <tr key={id} className="border-t border-white/5 align-top">
                     <td className="px-3 py-2 text-zinc-500 whitespace-nowrap">{when(r.at)}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{r.by}</td>
                     <td className="px-3 py-2 text-zinc-400">{c?.plan || <span className="text-zinc-600">{r.r} (removed)</span>}</td>
                     <td className="px-3 py-2">{c?.title || r.t}{c?.staff && <span className="ml-2 text-[9px] font-ui uppercase text-zinc-500 border border-zinc-700 px-1">Staff</span>}</td>
                     <td className={`px-3 py-2 font-bold ${STATUS[r.s]?.text}`}>{STATUS[r.s]?.label}</td>
-                    <td className="px-3 py-2 font-typewriter text-zinc-400 text-xs whitespace-pre-wrap max-w-md">{r.n}{r.p?.length ? <div className={r.n ? 'mt-1' : ''}><ShotLink token={token} ids={r.p} /></div> : null}</td>
+                    <td className="px-3 py-2 font-typewriter text-zinc-400 text-xs whitespace-pre-wrap max-w-md">{r.n}{r.p?.length ? <div className={r.n ? 'mt-1' : ''}><ShotLink token={token} ids={r.p} /></div> : null}
+                      {r.y && replying !== id && <StaffReply reply={r.y} when={when} className={`font-sans ${r.n || r.p?.length ? 'mt-2' : ''}`} />}
+                      {c && r.s !== 'pass' && (replying === id
+                        ? <ReplyEditor reply={r.y} onSend={(k, n) => sendReply(r, k, n)} onClose={() => setReplying('')} />
+                        : <button onClick={() => setReplying(id)} className="mt-1 block font-sans text-[11px] font-bold uppercase text-[#d97706] hover:text-white">{r.y ? 'Edit reply' : 'Reply'}</button>)}
+                    </td>
                   </tr>
                 );
               })}

@@ -50,5 +50,6 @@ export const api = {
   shot: (token, id) => call('/api/shot', { token, id }),
   addShot: (token, r, t, data) => call('/api/addshot', { token, r, t, data }),
   delShot: (token, id) => call('/api/delshot', { token, id }),
+  reply: (token, r, t, id, k, n) => call('/api/reply', { token, r, t, id, k, n }),
   handback: (token) => call('/api/handback', { token }),
 };

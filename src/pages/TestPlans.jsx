@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check, X, Ban, LogOut, Settings, Download, ChevronDown, ChevronRight,
-  History, Search, AlertTriangle, Loader2, Briefcase, Package, ShoppingBasket, ImagePlus,
+  History, Search, AlertTriangle, Loader2, Briefcase, Package, ShoppingBasket, ImagePlus, MessageSquare,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import TestReport from '../components/TestReport';
 import { ShotLink, ShotStrip } from '../components/Screenshots';
+import { StaffReply } from '../components/StaffReply';
 import { shrink, remember } from '../lib/screenshots';
 import { GROUPS, PLANS } from '../data/testplans';
 import { api, getApiBase, setApiBase } from '../lib/testplanApi';
@@ -302,6 +303,8 @@ function TestCase({ plan, tc, index, result, team, user, token, shotCfg, onMark,
       )}
       {shots.length > 0 && !noteOpen && <div className="mt-2 ml-7"><ShotLink token={token} ids={shots} /></div>}
 
+      {result?.y && result.s !== 'pass' && <StaffReply reply={result.y} when={ago} className="mt-3 ml-7" />}
+
       {noteOpen && user && (
         <div
           className={`mt-3 ml-7 ${dragging ? 'outline outline-2 outline-offset-4 outline-[#d97706]' : ''}`}
@@ -534,7 +537,7 @@ const TestPlans = () => {
     setResults((m) => {
       const next = { ...m };
       if (s === 'untested') delete next[k];
-      else next[k] = { r, t, s, n, at: Date.now() / 1000, p: before?.p };
+      else next[k] = { r, t, s, n, at: Date.now() / 1000, p: before?.p, y: before?.y && { ...before.y, new: false } };
       return next;
     });
     // does this mark finish the plan for this tester? (the server then takes back test kits)
@@ -576,12 +579,16 @@ const TestPlans = () => {
   const TOTAL = viewPlans.reduce((n, p) => n + p.tests.length, 0);
 
   const q = query.trim().toLowerCase();
+  // your results with a staff reply you haven't acted on
+  const hasReply = (r) => !!r?.y?.new && r.s !== 'pass';
+  const replies = user ? viewPlans.reduce((n, p) => n + p.tests.filter((tc) => hasReply(results[key(p.id, tc.id)])).length, 0) : 0;
   const visible = useMemo(() => viewPlans.map((p) => {
     const planHit = !q || p.name.toLowerCase().includes(q) || p.id.includes(q);
     const tests = p.tests.filter((tc) => {
       const r = shown[key(p.id, tc.id)];
       if (filter === 'untested' && r) return false;
-      if (filter !== 'all' && filter !== 'untested' && r?.s !== filter) return false;
+      if (filter === 'reply' && !hasReply(r)) return false;
+      if (['pass', 'fail', 'blocked'].includes(filter) && r?.s !== filter) return false;
       return planHit || tc.title.toLowerCase().includes(q);
     });
     return { ...p, shown: tests };
@@ -772,7 +779,19 @@ const TestPlans = () => {
               You're reading the plans. <button onClick={() => setShowSignIn(true)} className="text-[#d97706] underline">Sign in with Discord</button> to mark checks.
             </p>
           )}
-          {visible.length === 0 && <p className="text-zinc-500">Nothing matches that filter.</p>}
+          {replies > 0 && filter !== 'reply' && (
+            <p className="text-sm text-zinc-200 border border-[#d97706]/60 bg-[#d97706]/10 px-4 py-3 flex flex-wrap items-center gap-x-2">
+              <MessageSquare size={14} className="text-[#d97706]" /> Staff have replied to {replies} of your results.
+              <button onClick={() => { setFilter('reply'); setQuery(''); setCollapsed({}); }} className="text-[#d97706] underline">Show {replies === 1 ? 'it' : 'them'}</button>
+            </p>
+          )}
+          {filter === 'reply' && (
+            <p className="text-sm text-zinc-400 border border-dashed border-zinc-800 px-4 py-3">
+              {replies ? 'Showing results staff have replied to. If it says fixed, test it again and mark it.' : "You've dealt with every reply."}{' '}
+              <button onClick={() => setFilter('all')} className="text-[#d97706] underline">Show all checks</button>
+            </p>
+          )}
+          {visible.length === 0 && filter !== 'reply' && <p className="text-zinc-500">Nothing matches that filter.</p>}
           {visible.map((p) => {
             const c = countFor(p, shown);
             const badge = STATE_BADGE[p.state];
